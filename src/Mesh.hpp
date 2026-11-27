@@ -1,0 +1,69 @@
+#pragma once
+#include <GL/glew.h>
+#include <glm/glm.hpp>
+#include <vector>
+#include "FastNoiseLite.h"
+
+struct AABB {
+    glm::vec3 min{0.0f}, max{0.0f};
+    glm::vec3 center() const { return (min + max) * 0.5f; }
+    glm::vec3 size() const { return max - min; }
+};
+
+// Maillage indexé. Les données CPU sont publiques pour pouvoir être générées/modifiées
+// librement ; upload() les envoie au GPU (et peut être rappelé après modification).
+//
+// Attributs GPU (identiques à l'ancien projet) :
+//   0 position | 1 uv | 2 scalaire par sommet (hauteur, humidité, biome...) | 3 normale | 4 tangente
+//
+// Mesh est "move-only" : les buffers GL sont libérés dans le destructeur.
+// => détruire les Mesh AVANT glfwTerminate() / destruction du contexte.
+class Mesh {
+public:
+    std::vector<glm::vec3> positions;
+    std::vector<glm::vec2> uvs;
+    std::vector<float> scalars;
+    std::vector<glm::vec3> normals;
+    std::vector<glm::vec3> tangents;
+    std::vector<unsigned int> indices;
+
+    Mesh() = default;
+    ~Mesh();
+    Mesh(const Mesh&) = delete;
+    Mesh& operator=(const Mesh&) = delete;
+    Mesh(Mesh&& o) noexcept;
+    Mesh& operator=(Mesh&& o) noexcept;
+
+    // Normales lisses (moyenne pondérée par l'aire des faces adjacentes), sommets partagés.
+    void computeNormals();
+    // Tangentes depuis les UV (nécessite normales) ; fallback arbitraire si UV dégénérées.
+    void computeTangents();
+
+    AABB bounds() const;
+    // Recentre les sommets sur l'origine de la boîte englobante, retourne l'ancien centre.
+    glm::vec3 recenter();
+
+    // Crée les buffers au premier appel, les met à jour ensuite.
+    // Complète normales/tangentes/uv/scalaires manquants. Si vous modifiez `positions`
+    // après un premier upload, appelez computeNormals() avant upload().
+    void upload();
+    void draw() const;
+    void release(); // libère les ressources GL (les données CPU sont conservées)
+    bool uploaded() const { return vao_ != 0; }
+
+    // --- Générateurs ---------------------------------------------------------------
+    // Grille w x d de hauteurs (row-major : heights[j*w + i], valeurs libres, typiquement [0,1]).
+    // Centrée sur l'origine en XZ, y = hauteur * size.y. Le scalaire du sommet = hauteur brute.
+    // uvRepeat : nombre de répétitions de texture sur toute la grille.
+    static Mesh heightfield(int w, int d, const std::vector<float>& heights,
+                            const glm::vec3& size, float uvRepeat = 1.0f);
+    // Sphère UV avec normales analytiques (faces vers l'extérieur).
+    static Mesh sphere(float radius, int segments);
+    static Mesh terrain(int longueur, int largeur, double pourcentage);
+
+private:
+    GLuint vao_ = 0;
+    GLuint vbo_[5] = {0, 0, 0, 0, 0};
+    GLuint ebo_ = 0;
+    GLsizei indexCount_ = 0;
+};

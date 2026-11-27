@@ -1,0 +1,286 @@
+#include "Mesh.hpp"
+#include <algorithm>
+#include <cmath>
+#include <glm/gtc/constants.hpp>
+#include <iostream>
+#include <limits>
+#include <utility>
+
+// ---------------------------------------------------------------------------------
+// Cycle de vie
+// ---------------------------------------------------------------------------------
+Mesh::~Mesh() { release(); }
+
+Mesh::Mesh(Mesh&& o) noexcept
+    : positions(std::move(o.positions)), uvs(std::move(o.uvs)), scalars(std::move(o.scalars)),
+      normals(std::move(o.normals)), tangents(std::move(o.tangents)), indices(std::move(o.indices)),
+      vao_(std::exchange(o.vao_, 0)), ebo_(std::exchange(o.ebo_, 0)),
+      indexCount_(std::exchange(o.indexCount_, 0)) {
+    for (int i = 0; i < 5; ++i) vbo_[i] = std::exchange(o.vbo_[i], 0);
+}
+
+Mesh& Mesh::operator=(Mesh&& o) noexcept {
+    if (this != &o) {
+        release();
+        positions = std::move(o.positions);
+        uvs = std::move(o.uvs);
+        scalars = std::move(o.scalars);
+        normals = std::move(o.normals);
+        tangents = std::move(o.tangents);
+        indices = std::move(o.indices);
+        vao_ = std::exchange(o.vao_, 0);
+        ebo_ = std::exchange(o.ebo_, 0);
+        indexCount_ = std::exchange(o.indexCount_, 0);
+        for (int i = 0; i < 5; ++i) vbo_[i] = std::exchange(o.vbo_[i], 0);
+    }
+    return *this;
+}
+
+void Mesh::release() {
+    if (vao_) {
+        glDeleteBuffers(5, vbo_);
+        glDeleteBuffers(1, &ebo_);
+        glDeleteVertexArrays(1, &vao_);
+    }
+    vao_ = 0;
+    ebo_ = 0;
+    indexCount_ = 0;
+    for (auto& b : vbo_) b = 0;
+}
+
+// ---------------------------------------------------------------------------------
+// Calculs géométriques
+// ---------------------------------------------------------------------------------
+void Mesh::computeNormals() {
+    normals.assign(positions.size(), glm::vec3(0.0f));
+
+    for (size_t i = 0; i + 2 < indices.size(); i += 3) {
+        unsigned a = indices[i], b = indices[i + 1], c = indices[i + 2];
+        // Produit vectoriel non normalisé = pondération par l'aire.
+        glm::vec3 fn = glm::cross(positions[b] - positions[a], positions[c] - positions[a]);
+        normals[a] += fn;
+        normals[b] += fn;
+        normals[c] += fn;
+    }
+    for (auto& n : normals) {
+        float len2 = glm::dot(n, n);
+        n = len2 > 1e-20f ? n / std::sqrt(len2) : glm::vec3(0.0f, 1.0f, 0.0f);
+    }
+}
+
+void Mesh::computeTangents() {
+    if (normals.size() != positions.size()) computeNormals();
+    tangents.assign(positions.size(), glm::vec3(0.0f));
+
+    if (uvs.size() == positions.size()) {
+        for (size_t i = 0; i + 2 < indices.size(); i += 3) {
+            unsigned i0 = indices[i], i1 = indices[i + 1], i2 = indices[i + 2];
+            glm::vec3 e1 = positions[i1] - positions[i0];
+            glm::vec3 e2 = positions[i2] - positions[i0];
+            glm::vec2 d1 = uvs[i1] - uvs[i0];
+            glm::vec2 d2 = uvs[i2] - uvs[i0];
+
+            float denom = d1.x * d2.y - d2.x * d1.y;
+            if (std::fabs(denom) < 1e-12f) continue;
+            float f = 1.0f / denom;
+            glm::vec3 t = f * (d2.y * e1 - d1.y * e2);
+            tangents[i0] += t;
+            tangents[i1] += t;
+            tangents[i2] += t;
+        }
+    }
+
+    // Gram-Schmidt contre la normale, puis normalisation.
+    for (size_t i = 0; i < tangents.size(); ++i) {
+        const glm::vec3& n = normals[i];
+        glm::vec3 t = tangents[i] - glm::dot(tangents[i], n) * n;
+        if (glm::dot(t, t) < 1e-12f) {
+            // Fallback : n'importe quel vecteur perpendiculaire à n.
+            glm::vec3 ref = std::fabs(n.y) < 0.99f ? glm::vec3(0, 1, 0) : glm::vec3(1, 0, 0);
+            t = glm::cross(ref, n);
+        }
+        tangents[i] = glm::normalize(t);
+    }
+}
+
+AABB Mesh::bounds() const {
+    if (positions.empty()) return {};
+    AABB box{glm::vec3(std::numeric_limits<float>::max()),
+             glm::vec3(std::numeric_limits<float>::lowest())};
+    for (const auto& p : positions) {
+        box.min = glm::min(box.min, p);
+        box.max = glm::max(box.max, p);
+    }
+    return box;
+}
+
+glm::vec3 Mesh::recenter() {
+    glm::vec3 c = bounds().center();
+    for (auto& p : positions) p -= c;
+    return c;
+}
+
+// ---------------------------------------------------------------------------------
+// GPU
+// ---------------------------------------------------------------------------------
+void Mesh::upload() {
+    const size_t n = positions.size();
+    if (n == 0 || indices.empty()) return;
+
+    if (uvs.size() != n) uvs.assign(n, glm::vec2(0.0f));
+    if (scalars.size() != n) scalars.assign(n, 0.0f);
+    if (normals.size() != n) computeNormals();
+    if (tangents.size() != n) computeTangents();
+
+    if (!vao_) {
+        glGenVertexArrays(1, &vao_);
+        glGenBuffers(5, vbo_);
+        glGenBuffers(1, &ebo_);
+    }
+    glBindVertexArray(vao_);
+
+    auto fill = [&](int slot, GLuint location, GLint components, const void* data, size_t bytes) {
+        glBindBuffer(GL_ARRAY_BUFFER, vbo_[slot]);
+        glBufferData(GL_ARRAY_BUFFER, bytes, data, GL_STATIC_DRAW);
+        glEnableVertexAttribArray(location);
+        glVertexAttribPointer(location, components, GL_FLOAT, GL_FALSE, 0, nullptr);
+    };
+    fill(0, 0, 3, positions.data(), n * sizeof(glm::vec3));
+    fill(1, 1, 2, uvs.data(), n * sizeof(glm::vec2));
+    fill(2, 2, 1, scalars.data(), n * sizeof(float));
+    fill(3, 3, 3, normals.data(), n * sizeof(glm::vec3));
+    fill(4, 4, 3, tangents.data(), n * sizeof(glm::vec3));
+
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ebo_); // lié au VAO
+    glBufferData(GL_ELEMENT_ARRAY_BUFFER, indices.size() * sizeof(unsigned int), indices.data(),
+                 GL_STATIC_DRAW);
+
+    glBindVertexArray(0);
+    indexCount_ = (GLsizei)indices.size();
+}
+
+void Mesh::draw() const {
+    if (!vao_) return;
+    glBindVertexArray(vao_);
+    glDrawElements(GL_TRIANGLES, indexCount_, GL_UNSIGNED_INT, nullptr);
+    glBindVertexArray(0);
+}
+
+// ---------------------------------------------------------------------------------
+// Générateurs
+// ---------------------------------------------------------------------------------
+Mesh Mesh::heightfield(int w, int d, const std::vector<float>& heights, const glm::vec3& size,
+                       float uvRepeat) {
+    Mesh m;
+    if (w < 2 || d < 2 || heights.size() != size_t(w) * size_t(d)) return m;
+
+    m.positions.reserve(size_t(w) * d);
+    m.uvs.reserve(size_t(w) * d);
+    m.scalars.reserve(size_t(w) * d);
+
+    for (int j = 0; j < d; ++j) {
+        for (int i = 0; i < w; ++i) {
+            float u = float(i) / float(w - 1);
+            float v = float(j) / float(d - 1);
+            float h = heights[size_t(j) * w + i];
+            m.positions.emplace_back((u - 0.5f) * size.x, h * size.y, (v - 0.5f) * size.z);
+            m.uvs.emplace_back(u * uvRepeat, v * uvRepeat);
+            m.scalars.push_back(h);
+        }
+    }
+
+    m.indices.reserve(size_t(w - 1) * (d - 1) * 6);
+    for (int j = 0; j < d - 1; ++j) {
+        for (int i = 0; i < w - 1; ++i) {
+            unsigned v00 = j * w + i, v10 = v00 + 1;
+            unsigned v01 = (j + 1) * w + i, v11 = v01 + 1;
+            // Sens anti-horaire vu de dessus (+Y) => normales vers le haut.
+            m.indices.insert(m.indices.end(), {v00, v11, v10, v00, v01, v11});
+        }
+    }
+
+    m.computeNormals();
+    m.computeTangents();
+    return m;
+}
+
+Mesh Mesh::sphere(float radius, int segments) {
+    Mesh m;
+    segments = std::max(segments, 3);
+    const int stride = segments + 1;
+
+    for (int j = 0; j <= segments; ++j) {
+        float v = float(j) / segments;
+        float theta = v * glm::pi<float>();
+        for (int i = 0; i <= segments; ++i) {
+            float u = float(i) / segments;
+            float phi = u * glm::two_pi<float>();
+            glm::vec3 n(std::sin(theta) * std::cos(phi), std::cos(theta), std::sin(theta) * std::sin(phi));
+            m.positions.push_back(n * radius);
+            m.normals.push_back(n);
+            m.uvs.emplace_back(u, v);
+            m.scalars.push_back(0.0f);
+        }
+    }
+    for (int j = 0; j < segments; ++j) {
+        for (int i = 0; i < segments; ++i) {
+            unsigned first = j * stride + i, second = first + stride;
+            m.indices.insert(m.indices.end(), {first, first + 1, second, second, first + 1, second + 1});
+        }
+    }
+    m.computeTangents();
+    return m;
+}
+
+Mesh Mesh::terrain(int longueur, int largeur, double pourcentage){
+
+    FastNoiseLite noise;
+    noise.SetNoiseType(FastNoiseLite::NoiseType_OpenSimplex2);
+
+    // Gather noise data
+    std::vector<std::vector<float>> noiseData(largeur, std::vector<float>(longueur));
+
+    for (int y = 0; y < largeur; y++)
+    {
+        for (int x = 0; x < longueur; x++)
+        {
+            noiseData[y][x] = noise.GetNoise((float)x, (float)y);
+        }
+    }
+
+    Mesh m;
+        for(unsigned int i = 0; i < longueur; i++){
+            for(unsigned int j = 0; j < largeur; j++){
+                
+                //m.positions.push_back(glm::vec3((float) i - (float)longueur/2.f, (((float) i - (float)longueur/2) - 0.5) * pourcentage, ((float) j - (float) largeur/2.)));
+                m.positions.push_back(glm::vec3((float) i - (float)longueur/2.f, (((float) i - (float)longueur/2) - 0.5) * pourcentage + noiseData[j][i] * 10, ((float) j - (float) largeur/2.)));
+
+                m.uvs.emplace_back(
+                    (float)i / (longueur - 1),
+                        (float)j / (largeur - 1));
+                //TODO
+                m.normals.push_back(glm::vec3(0,1,0));
+                m.scalars.push_back(0.0f);
+            }
+    }
+
+    for(unsigned int i = 0; i < longueur - 1; i++){
+        for(unsigned int j = 0; j < largeur - 1; j++){
+            //triangles.push_back({j * longueur + i, j * longueur + i + 1, (j + 1) * longueur + i + 1});
+
+            m.indices.push_back(j * longueur + i);
+            m.indices.push_back(j * longueur + i + 1);
+            m.indices.push_back((j + 1) * longueur + i + 1);
+
+            //triangles.push_back({j * longueur + i, (j + 1) * longueur + i, (j + 1) * longueur + i + 1});
+            
+            m.indices.push_back(j * longueur + i);
+            m.indices.push_back((j + 1) * longueur + i + 1);
+            m.indices.push_back((j + 1) * longueur + i);
+        }
+    }
+    m.computeNormals();
+    m.computeTangents();
+    m.upload();
+    return m;
+}
