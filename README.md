@@ -1,8 +1,8 @@
 ## Build
 
-mkdir build
-cd build
-cmake ..
-make -j
-./procgen
+- mkdir build
+- cd build
+- cmake ..
+- make -j
+- ./procgen
 
