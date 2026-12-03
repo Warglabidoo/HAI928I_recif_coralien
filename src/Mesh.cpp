@@ -235,25 +235,31 @@ Mesh Mesh::sphere(float radius, int segments) {
 Mesh Mesh::terrain(int longueur, int largeur, double pourcentage){
 
     FastNoiseLite noise;
-    noise.SetNoiseType(FastNoiseLite::NoiseType_OpenSimplex2);
+    noise.SetNoiseType(FastNoiseLite::NoiseType_Cellular);
+
+    FastNoiseLite noise2;
+    noise2.SetNoiseType(FastNoiseLite::NoiseType_OpenSimplex2);
 
     // Gather noise data
     std::vector<std::vector<float>> noiseData(largeur, std::vector<float>(longueur));
+    std::vector<std::vector<float>> noiseData2(largeur, std::vector<float>(longueur));
 
     for (int y = 0; y < largeur; y++)
     {
         for (int x = 0; x < longueur; x++)
         {
-            noiseData[y][x] = noise.GetNoise((float)x, (float)y);
+            noiseData[y][x] = noise.GetNoise((float)x, (float)y) * 2;
+            noiseData2[y][x] = noise2.GetNoise((float)x, (float)y);
         }
     }
+
 
     Mesh m;
         for(unsigned int i = 0; i < longueur; i++){
             for(unsigned int j = 0; j < largeur; j++){
                 
                 //m.positions.push_back(glm::vec3((float) i - (float)longueur/2.f, (((float) i - (float)longueur/2) - 0.5) * pourcentage, ((float) j - (float) largeur/2.)));
-                m.positions.push_back(glm::vec3((float) i - (float)longueur/2.f, (((float) i - (float)longueur/2) - 0.5) * pourcentage + noiseData[j][i] * 10, ((float) j - (float) largeur/2.)));
+                m.positions.push_back(glm::vec3((float) i - (float)longueur/2.f, (((float) i - (float)longueur/2) - 0.5) * pourcentage + noiseData[j][i] * 10 + noiseData2[j][i] * 3, ((float) j - (float) largeur/2.)));
 
                 m.uvs.emplace_back(
                     (float)i / (longueur - 1),

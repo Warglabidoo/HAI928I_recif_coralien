@@ -133,7 +133,7 @@ int main() {
         Node root;
         Node terrainNode;
         terrainNode.mesh = &terrainMesh;
-        terrainNode.material.mode = 0; // couleurs par hauteur/pente
+        terrainNode.material.mode = 1; // couleurs par hauteur/pente
         terrainNode.material.color = glm::vec3(0.9f, 0.2f, 0.2f);
         terrainNode.material.roughness = 0.3f;
         root.addChild(&terrainNode);
