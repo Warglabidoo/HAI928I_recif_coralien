@@ -28,4 +28,5 @@ public:
 private:
     bool looking_ = false;
     double lastX_ = 0.0, lastY_ = 0.0;
+    bool firstLookFrame_ = false;
 };

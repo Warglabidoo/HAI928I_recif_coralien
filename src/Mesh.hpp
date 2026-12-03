@@ -10,6 +10,18 @@ struct AABB {
     glm::vec3 size() const { return max - min; }
 };
 
+struct TerrainParams {
+    int seed1 = 42;
+    int seed2 = 43;
+
+    float height1 = 10.f;
+    float height2 = 15.f;
+    float height3 = 30.f;
+
+    float length1 = 0.25f;
+    float length2 = 0.45f;
+    float length3 = 0.30f;
+};
 // Maillage indexé. Les données CPU sont publiques pour pouvoir être générées/modifiées
 // librement ; upload() les envoie au GPU (et peut être rappelé après modification).
 //
@@ -60,6 +72,7 @@ public:
     // Sphère UV avec normales analytiques (faces vers l'extérieur).
     static Mesh sphere(float radius, int segments);
     static Mesh terrain(int longueur, int largeur, double pourcentage);
+    static Mesh terrainV2(int longueur, int largeur, TerrainParams params);
 
 private:
     GLuint vao_ = 0;

@@ -1,9 +1,3 @@
-// Squelette minimal pour un projet de génération procédurale :
-// fenêtre + caméra libre + shader PBR + graphe de scène + terrain régénérable.
-//
-// Touches : WASD/Espace/Ctrl (+Maj) déplacement | clic droit : regarder
-//           G : nouvelle seed | R : recharger les shaders | Échap : quitter
-
 #include <GL/glew.h>
 #include <GLFW/glfw3.h>
 #include <glm/glm.hpp>
@@ -15,7 +9,6 @@
 #include "Camera.hpp"
 #include "Mesh.hpp"
 #include "Node.hpp"
-#include "Noise.hpp"
 #include "Shader.hpp"
 
 #include "imgui.h"
@@ -26,20 +19,9 @@
 #define SHADER_DIR "shaders/"
 #endif
 
-struct TerrainParams {
-    uint32_t seed = 1337;
-    int resolution = 256;
-    float frequency = 4.0f;
-    int octaves = 5;
-    float lacunarity = 2.0f;
-    float gain = 0.5f;
-    glm::vec3 size{200.0f, 40.0f, 200.0f};
-};
-
 struct App {
     bool regenerate = true; // génère le terrain à la première frame
     bool reloadShaders = false;
-    TerrainParams terrain;
 };
 
 static void keyCallback(GLFWwindow* w, int key, int, int action, int) {
@@ -48,21 +30,9 @@ static void keyCallback(GLFWwindow* w, int key, int, int action, int) {
     if (ImGui::GetIO().WantCaptureKeyboard) return;
     if (key == GLFW_KEY_ESCAPE) glfwSetWindowShouldClose(w, GLFW_TRUE);
     if (key == GLFW_KEY_R) app->reloadShaders = true;
-    if (key == GLFW_KEY_G) {
-        app->terrain.seed = std::random_device{}();
-        app->regenerate = true;
-    }
 }
 
 static void framebufferSizeCallback(GLFWwindow*, int w, int h) { glViewport(0, 0, w, h); }
-
-static Mesh buildTerrain(const TerrainParams& p) {
-    auto heights = noise::heightmap(p.resolution, p.resolution, p.seed, p.frequency, p.octaves,
-                                    p.lacunarity, p.gain);
-    Mesh m = Mesh::heightfield(p.resolution, p.resolution, heights, p.size, 8.0f);
-    m.upload();
-    return m;
-}
 
 int main() {
     if (!glfwInit()) {
@@ -134,19 +104,24 @@ int main() {
         Node terrainNode;
         terrainNode.mesh = &terrainMesh;
         terrainNode.material.mode = 1; // couleurs par hauteur/pente
-        terrainNode.material.color = glm::vec3(0.9f, 0.2f, 0.2f);
-        terrainNode.material.roughness = 0.3f;
+        terrainNode.material.color = glm::vec3(0.80f, 0.74f, 0.58f);
+        terrainNode.material.roughness = 0.f;
         root.addChild(&terrainNode);
-
+        TerrainParams ParamsTerrain;
         // Node marker; // exemple de nœud enfant avec matériau PBR classique
         // marker.mesh = &sphereMesh;
         // marker.material.color = glm::vec3(0.9f, 0.2f, 0.2f);
         // marker.material.roughness = 0.3f;
         // marker.transform.position = glm::vec3(0.0f, 45.0f, 0.0f);
         // root.addChild(&marker);
+        int longueur = 300;
+        int largeur = 200;
 
         Camera camera;
         double last = glfwGetTime();
+        std::random_device rd;
+        std::mt19937 gen(rd());
+        std::uniform_int_distribution<int> distrib(0, 100000);
 
         while (!glfwWindowShouldClose(window)) {
             double now = glfwGetTime();
@@ -160,17 +135,22 @@ int main() {
             ImGui::NewFrame();
             ImGui::Begin("Terrain");
             bool changed = false;
-            int seed = (int)app.terrain.seed;
-            // changed |= ImGui::InputInt("seed", &seed);
-            // app.terrain.seed = (uint32_t)seed;
-            // changed |= ImGui::SliderFloat("frequency", &app.terrain.frequency, 0.5f, 16.0f);
-            // changed |= ImGui::SliderInt("octaves", &app.terrain.octaves, 1, 10);
-            // changed |= ImGui::SliderFloat("lacunarity", &app.terrain.lacunarity, 1.0f, 4.0f);
-            // changed |= ImGui::SliderFloat("gain", &app.terrain.gain, 0.1f, 0.9f);
-            // changed |= ImGui::SliderFloat("height", &app.terrain.size.y, 1.0f, 100.0f);
-            changed |= ImGui::SliderFloat("pourcentage", &pourcentage, 0.f, 1.0f);
+
+            if (ImGui::Button("Nouvelle seed")) {
+                ParamsTerrain.seed1 = distrib(gen);
+                ParamsTerrain.seed2 = distrib(gen);
+                changed = true;
+            }
+            changed |= ImGui::SliderInt("Longueur terrain", &longueur, 100, 1000);
+            changed |= ImGui::SliderInt("Largeur terrain", &largeur, 100, 1000);
+            changed |= ImGui::SliderFloat("Profondeur 1ere bosse", &ParamsTerrain.height1, 0.f, 50.0f);
+            changed |= ImGui::SliderFloat("Profondeur 2eme bosse", &ParamsTerrain.height2, 0.f, 50.0f);
+            changed |= ImGui::SliderFloat("Profondeur 3eme bosse", &ParamsTerrain.height3, 0.f, 100.0f);
+            changed |= ImGui::SliderFloat("Longueur 1ere bosse", &ParamsTerrain.length1, 0.f, 0.5f);
+            changed |= ImGui::SliderFloat("Longueur 2eme bosse", &ParamsTerrain.length2, 0.f, 0.5f);
             if (changed) app.regenerate = true;
             ImGui::End();
+            ParamsTerrain.length3 = 1.f - ParamsTerrain.length2 - ParamsTerrain.length1;
             uiCapture = ImGui::GetIO().WantCaptureMouse || ImGui::GetIO().WantCaptureKeyboard;
             camera.update(window, dt, !uiCapture);
 
@@ -182,7 +162,8 @@ int main() {
             if (app.regenerate) {
                 app.regenerate = false;
                 //terrainMesh = buildTerrain(app.terrain); // l'ancien mesh est libéré (move-assign)
-                terrainMesh = Mesh::terrain(200,200,pourcentage);
+                terrainMesh = Mesh::terrainV2(longueur,largeur,ParamsTerrain);
+                //terrainMesh = Mesh::terrain(200,200,pourcentage);
                 //terrainMesh = Mesh::sphere(200,200);
                 if (terrainMesh.uploaded() == false){
                     terrainMesh.upload();

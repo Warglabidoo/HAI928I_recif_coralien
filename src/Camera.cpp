@@ -21,6 +21,7 @@ void Camera::update(GLFWwindow* w, float dt, bool allowInput) {
     bool wantLook = allowInput && glfwGetMouseButton(w, GLFW_MOUSE_BUTTON_RIGHT) == GLFW_PRESS;
     if (wantLook && !looking_) {
         looking_ = true;
+        firstLookFrame_ = true;
         glfwSetInputMode(w, GLFW_CURSOR, GLFW_CURSOR_DISABLED);
         glfwGetCursorPos(w, &lastX_, &lastY_); // évite un saut au premier frame
     } else if (!wantLook && looking_) {
@@ -30,9 +31,14 @@ void Camera::update(GLFWwindow* w, float dt, bool allowInput) {
     if (looking_) {
         double x, y;
         glfwGetCursorPos(w, &x, &y);
-        yaw += float(x - lastX_) * sensitivity;
-        pitch -= float(y - lastY_) * sensitivity;
-        pitch = std::clamp(pitch, -89.0f, 89.0f);
+        if (firstLookFrame_) {
+            // simple capture de la référence, aucune rotation
+            firstLookFrame_ = false;
+        } else {
+            yaw += float(x - lastX_) * sensitivity;
+            pitch -= float(y - lastY_) * sensitivity;
+            pitch = std::clamp(pitch, -89.0f, 89.0f);
+        }
         lastX_ = x;
         lastY_ = y;
     }

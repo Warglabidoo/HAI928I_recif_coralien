@@ -41,7 +41,7 @@ vec3 terrainColor(float h, float slope) {
     vec3 c = mix(sand, grass, smoothstep(0.30, 0.36, h));
     c = mix(c, rock, smoothstep(0.62, 0.72, h));
     c = mix(c, snow, smoothstep(0.82, 0.90, h));
-    c = mix(c, rock, smoothstep(0.35, 0.60, slope));   // pentes raides = roche
+    //c = mix(c, rock, smoothstep(0.35, 0.60, slope));   // pentes raides = roche
     return c;
 }
 

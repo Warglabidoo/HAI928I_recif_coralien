@@ -290,3 +290,107 @@ Mesh Mesh::terrain(int longueur, int largeur, double pourcentage){
     m.upload();
     return m;
 }
+
+float cosineComplete(float t, float height)
+{
+    return -height * 0.5f * (1.0f - cos(t * 2.0f * glm::pi<float>()));
+}
+
+float cosineDescent(float t, float depth)
+{
+    return -depth * 0.5f * (1.0f - cos(t * glm::pi<float>()));
+}
+
+Mesh Mesh::terrainV2(int longueur, int largeur, TerrainParams params)
+{
+    Mesh m;
+    FastNoiseLite noise;
+    noise.SetNoiseType(FastNoiseLite::NoiseType_Cellular);
+    noise.SetSeed(params.seed1);
+
+    FastNoiseLite noise2;
+    noise2.SetSeed(params.seed2);
+    noise2.SetNoiseType(FastNoiseLite::NoiseType_OpenSimplex2);
+    noise2.SetFrequency(0.015f);
+    noise2.SetFractalType(FastNoiseLite::FractalType_FBm);
+    noise2.SetFractalOctaves(2);
+
+    std::vector<std::vector<float>> noiseData(largeur, std::vector<float>(longueur));
+    std::vector<std::vector<float>> noiseData2(largeur, std::vector<float>(longueur));
+
+    if (longueur < 2 || largeur < 2)
+        return m;
+
+    for (int y = 0; y < largeur; y++)
+    {
+        for (int x = 0; x < longueur; x++)
+        {
+            noiseData[y][x] = noise.GetNoise((float)x, (float)y) * 2;
+            noiseData2[y][x] = noise2.GetNoise((float)x, (float)y);
+        }
+    }
+
+    float centerX = (longueur - 1) * 0.5f;
+    float centerZ = (largeur - 1) * 0.5f;
+
+    for (int z = 0; z < largeur; z++)
+    {
+        for (int x = 0; x < longueur; x++)
+        {
+            // Position normalisée sur la longueur
+            float t = (float)x / (longueur - 1);
+            float height;
+            if (t < params.length1){
+                float localT = t / params.length1;
+                height = cosineComplete(localT, params.height1);
+            }else if (t < params.length1 + params.length2){
+                float localT = (t - params.length1) / params.length2;
+                height = cosineComplete(localT, params.height2);
+            }else{
+                float localT = (t - params.length1 - params.length2) / params.length3;
+                height = cosineDescent(localT, params.height3);
+            }
+           
+
+            m.positions.emplace_back(
+                x - centerX,
+                height + noiseData[z][x] * 10 + noiseData2[z][x] * 3,
+                z - centerZ
+            );
+
+            m.uvs.emplace_back(
+                (float)x / (longueur - 1),
+                (float)z / (largeur - 1)
+            );
+
+            m.normals.emplace_back(0, 1, 0);
+            m.scalars.push_back(0.f);
+        }
+    }
+
+    // Indices
+    for (int z = 0; z < largeur - 1; z++)
+    {
+        for (int x = 0; x < longueur - 1; x++)
+        {
+            unsigned int a = z * longueur + x;
+            unsigned int b = a + 1;
+            unsigned int c = (z + 1) * longueur + x;
+            unsigned int d = c + 1;
+
+            m.indices.push_back(a);
+            m.indices.push_back(b);
+            m.indices.push_back(d);
+
+            m.indices.push_back(a);
+            m.indices.push_back(d);
+            m.indices.push_back(c);
+        }
+    }
+
+    m.computeNormals();
+    m.computeTangents();
+    m.upload();
+
+    return m;
+}
