@@ -305,15 +305,15 @@ Mesh Mesh::terrainV2(int longueur, int largeur, TerrainParams params)
 {
     Mesh m;
     FastNoiseLite noise;
-    noise.SetNoiseType(FastNoiseLite::NoiseType_Cellular);
+    noise.SetNoiseType(params.noiseType1);
     noise.SetSeed(params.seed1);
 
     FastNoiseLite noise2;
+    noise2.SetNoiseType(params.noiseType2);
     noise2.SetSeed(params.seed2);
-    noise2.SetNoiseType(FastNoiseLite::NoiseType_OpenSimplex2);
-    noise2.SetFrequency(0.015f);
-    noise2.SetFractalType(FastNoiseLite::FractalType_FBm);
-    noise2.SetFractalOctaves(2);
+    //noise2.SetFrequency(0.015f);
+    //noise2.SetFractalType(FastNoiseLite::FractalType_FBm);
+    //noise2.SetFractalOctaves(2);
 
     std::vector<std::vector<float>> noiseData(largeur, std::vector<float>(longueur));
     std::vector<std::vector<float>> noiseData2(largeur, std::vector<float>(longueur));
@@ -354,7 +354,7 @@ Mesh Mesh::terrainV2(int longueur, int largeur, TerrainParams params)
 
             m.positions.emplace_back(
                 x - centerX,
-                height + noiseData[z][x] * 10 + noiseData2[z][x] * 3,
+                height + noiseData[z][x] * 5 + noiseData2[z][x] * 5,
                 z - centerZ
             );
 

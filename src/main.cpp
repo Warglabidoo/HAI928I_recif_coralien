@@ -10,6 +10,7 @@
 #include "Mesh.hpp"
 #include "Node.hpp"
 #include "Shader.hpp"
+#include "FastNoiseLite.h"
 
 #include "imgui.h"
 #include "imgui_impl_glfw.h"
@@ -99,6 +100,8 @@ int main() {
         // terrainMesh = Mesh::terrain(200,200,pourcentage);
         // terrainMesh.upload();
 
+        FastNoiseLite::NoiseType noise1 = FastNoiseLite::NoiseType_OpenSimplex2;
+        FastNoiseLite::NoiseType noise2 = FastNoiseLite::NoiseType_Cellular;
 
         Node root;
         Node terrainNode;
@@ -148,6 +151,8 @@ int main() {
             changed |= ImGui::SliderFloat("Profondeur 3eme bosse", &ParamsTerrain.height3, 0.f, 100.0f);
             changed |= ImGui::SliderFloat("Longueur 1ere bosse", &ParamsTerrain.length1, 0.f, 0.5f);
             changed |= ImGui::SliderFloat("Longueur 2eme bosse", &ParamsTerrain.length2, 0.f, 0.5f);
+            changed |= ImGui::Combo("Bruit 1", (int*)&ParamsTerrain.noiseType1, "OpenSimplex2\0Cellular\0Perlin\0ValueCubic\0");
+            changed |= ImGui::Combo("Bruit 2", (int*)&ParamsTerrain.noiseType2, "OpenSimplex2\0Cellular\0Perlin\0ValueCubic\0");
             if (changed) app.regenerate = true;
             ImGui::End();
             ParamsTerrain.length3 = 1.f - ParamsTerrain.length2 - ParamsTerrain.length1;

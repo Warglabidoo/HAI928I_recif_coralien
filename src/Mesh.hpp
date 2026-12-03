@@ -21,6 +21,9 @@ struct TerrainParams {
     float length1 = 0.25f;
     float length2 = 0.45f;
     float length3 = 0.30f;
+
+    FastNoiseLite::NoiseType noiseType1 = FastNoiseLite::NoiseType_OpenSimplex2;
+    FastNoiseLite::NoiseType noiseType2 = FastNoiseLite::NoiseType_Cellular;
 };
 // Maillage indexé. Les données CPU sont publiques pour pouvoir être générées/modifiées
 // librement ; upload() les envoie au GPU (et peut être rappelé après modification).
