@@ -53,6 +53,8 @@ public:
     void computeNormals();
     // Tangentes depuis les UV (nécessite normales) ; fallback arbitraire si UV dégénérées.
     void computeTangents();
+    // hauteur du point en x,z (x et z entier pour l'instant //TODO)
+    //float getHeight(int longueur, int largeur, float x, float z, TerrainParams params);
 
     AABB bounds() const;
     // Recentre les sommets sur l'origine de la boîte englobante, retourne l'ancien centre.
@@ -75,6 +77,7 @@ public:
     // Sphère UV avec normales analytiques (faces vers l'extérieur).
     static Mesh sphere(float radius, int segments);
     static Mesh terrain(int longueur, int largeur, double pourcentage);
+    static float getHeight(int longueur, int largeur, float x, float z, TerrainParams params);
     static Mesh terrainV2(int longueur, int largeur, TerrainParams params);
 
 private:

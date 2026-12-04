@@ -301,9 +301,12 @@ float cosineDescent(float t, float depth)
     return -depth * 0.5f * (1.0f - cos(t * glm::pi<float>()));
 }
 
-Mesh Mesh::terrainV2(int longueur, int largeur, TerrainParams params)
-{
-    Mesh m;
+float Mesh::getHeight(int longueur, int largeur, float x, float z, TerrainParams params){
+    if (longueur < 2 || largeur < 2)
+        return 0;
+
+    
+
     FastNoiseLite noise;
     noise.SetNoiseType(params.noiseType1);
     noise.SetSeed(params.seed1);
@@ -314,48 +317,42 @@ Mesh Mesh::terrainV2(int longueur, int largeur, TerrainParams params)
     //noise2.SetFrequency(0.015f);
     //noise2.SetFractalType(FastNoiseLite::FractalType_FBm);
     //noise2.SetFractalOctaves(2);
+    float vnoise1 = noise.GetNoise((float)x, (float)z) * 2;
+    float vnoise2 = noise2.GetNoise((float)x, (float)z);
 
-    std::vector<std::vector<float>> noiseData(largeur, std::vector<float>(longueur));
-    std::vector<std::vector<float>> noiseData2(largeur, std::vector<float>(longueur));
-
-    if (longueur < 2 || largeur < 2)
-        return m;
-
-    for (int y = 0; y < largeur; y++)
-    {
-        for (int x = 0; x < longueur; x++)
-        {
-            noiseData[y][x] = noise.GetNoise((float)x, (float)y) * 2;
-            noiseData2[y][x] = noise2.GetNoise((float)x, (float)y);
-        }
+    // Position normalisée sur la longueur
+    float t = (float)x / (longueur - 1);
+    float height;
+    if (t < params.length1){
+        float localT = t / params.length1;
+        height = cosineComplete(localT, params.height1);
+    }else if (t < params.length1 + params.length2){
+        float localT = (t - params.length1) / params.length2;
+        height = cosineComplete(localT, params.height2);
+    }else{
+        float localT = (t - params.length1 - params.length2) / params.length3;
+        height = cosineDescent(localT, params.height3);
     }
+    
+    height = height + vnoise1 * 5 + vnoise2 * 5;
 
-    float centerX = (longueur - 1) * 0.5f;
-    float centerZ = (largeur - 1) * 0.5f;
+    return height;
+}
+
+Mesh Mesh::terrainV2(int longueur, int largeur, TerrainParams params)
+{
+    Mesh m;
 
     for (int z = 0; z < largeur; z++)
     {
-        for (int x = 0; x < longueur; x++)
-        {
-            // Position normalisée sur la longueur
-            float t = (float)x / (longueur - 1);
-            float height;
-            if (t < params.length1){
-                float localT = t / params.length1;
-                height = cosineComplete(localT, params.height1);
-            }else if (t < params.length1 + params.length2){
-                float localT = (t - params.length1) / params.length2;
-                height = cosineComplete(localT, params.height2);
-            }else{
-                float localT = (t - params.length1 - params.length2) / params.length3;
-                height = cosineDescent(localT, params.height3);
-            }
-           
+        for (int x = 0; x < longueur; x++){
+
+            float height = Mesh::getHeight(longueur, largeur, x, z, params);
 
             m.positions.emplace_back(
-                x - centerX,
-                height + noiseData[z][x] * 5 + noiseData2[z][x] * 5,
-                z - centerZ
+                x,
+                height,
+                z
             );
 
             m.uvs.emplace_back(
@@ -391,6 +388,7 @@ Mesh Mesh::terrainV2(int longueur, int largeur, TerrainParams params)
     m.computeNormals();
     m.computeTangents();
     m.upload();
+
 
     return m;
 }

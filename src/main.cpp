@@ -1,10 +1,13 @@
 #include <GL/glew.h>
 #include <GLFW/glfw3.h>
+#include <cmath>
+#include <cstdlib>
 #include <glm/glm.hpp>
 
 #include <cstdint>
 #include <iostream>
 #include <random>
+#include <ctime>
 
 #include "Camera.hpp"
 #include "Mesh.hpp"
@@ -82,6 +85,8 @@ int main() {
     ImGui_ImplGlfw_InitForOpenGL(window, true);
     ImGui_ImplOpenGL3_Init("#version 330");
 
+    std::srand(std::time({}));
+
     // Tout ce qui possède des ressources GL vit dans ce bloc : il est détruit
     // avant glfwTerminate().
     {
@@ -119,6 +124,21 @@ int main() {
         // root.addChild(&marker);
         int longueur = 300;
         int largeur = 200;
+
+        // ----------------------- CORAIL ----------------------------------
+
+        std::vector<Node> Coraux(50);
+
+        for(int i = 0; i < 50; i++){
+            root.addChild(&Coraux[i]);
+            Coraux[i].mesh = &sphereMesh;
+            Coraux[i].material.color = glm::vec3(0.9f, 0.2f, 0.2f);
+            float x = ((float)rand() / (float)RAND_MAX) * longueur;
+            float z = ((float)rand() / (float)RAND_MAX) * largeur;
+            float y = Mesh::getHeight(longueur, largeur, x, z, ParamsTerrain);
+
+            Coraux[i].transform.position = glm::vec3(x, y, z);
+        }
 
         Camera camera;
         double last = glfwGetTime();
