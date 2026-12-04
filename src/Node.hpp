@@ -14,6 +14,7 @@ struct Material {
     GLuint albedoMap = 0;
     GLuint normalMap = 0;
     GLuint roughnessMap = 0;
+    float opacity = 1.0;
     int mode = 0;            // 0 = PBR standard, 1 = terrain (couleur selon hauteur/pente)
 };
 

@@ -11,6 +11,7 @@ out vec4 fragColor;
 uniform vec3 uColor = vec3(0.8);
 uniform float uRoughness = 0.6;
 uniform float uMetallic = 0.0;
+uniform float uOpacity = 1.0;
 uniform int uMode = 0;              // 0 = PBR standard, 1 = terrain
 
 uniform sampler2D uAlbedoMap;
@@ -22,10 +23,10 @@ uniform bool uUseRoughnessMap = false;
 
 // Scène
 uniform vec3 uCamPos;
-uniform vec3 uLightDir = vec3(0.5, 0.8, 0.3);   // direction VERS le soleil
+uniform vec3 uLightDir = vec3(0., 50., 0.);   // direction VERS le soleil
 uniform vec3 uLightColor = vec3(1.0, 0.96, 0.85);
 uniform float uLightIntensity = 3.0;
-uniform float uAmbient = 0.35;
+uniform float uAmbient = 0.6;
 
 // Terrain : plage de la valeur par sommet utilisée pour normaliser la hauteur
 uniform float uHeightMin = 0.0;
@@ -38,9 +39,10 @@ vec3 terrainColor(float h, float slope) {
     vec3 grass = vec3(0.28, 0.45, 0.18);
     vec3 rock  = vec3(0.45, 0.42, 0.40);
     vec3 snow  = vec3(0.95);
-    vec3 c = mix(sand, grass, smoothstep(0.30, 0.36, h));
-    c = mix(c, rock, smoothstep(0.62, 0.72, h));
-    c = mix(c, snow, smoothstep(0.82, 0.90, h));
+    vec3 c = mix(rock, sand, smoothstep(-30, -22, h));
+    c = mix(c, grass, smoothstep(0, 3, h));
+    c = mix(c, rock, smoothstep(6, 8, h));
+    //c = mix(c, snow, smoothstep(0.82, 0.90, h));
     //c = mix(c, rock, smoothstep(0.35, 0.60, slope));   // pentes raides = roche
     return c;
 }
@@ -64,7 +66,7 @@ void main() {
 
     vec3 albedo = uUseAlbedoMap ? texture(uAlbedoMap, vUV).rgb : uColor;
     if (uMode == 1) {
-        float h = clamp((vScalar - uHeightMin) / (uHeightMax - uHeightMin), 0.0, 1.0);
+        float h = vWorldPos.y;
         albedo = terrainColor(h, 1.0 - Ngeo.y);
     }
     albedo = pow(albedo, vec3(2.2));                       // sRGB -> linéaire
@@ -100,10 +102,14 @@ void main() {
 
     vec3 direct = (kD * albedo / PI + specular) * uLightColor * uLightIntensity * NdotL;
     vec3 sky = mix(vec3(0.12, 0.11, 0.10), vec3(0.45, 0.60, 0.85), N.y * 0.5 + 0.5);
-    vec3 ambient = sky * albedo * uAmbient;
+
+    vec3 ambient = albedo * uAmbient;
+    //vec3 ambient = sky * albedo * uAmbient;
 
     vec3 color = ambient + direct;
-    color = color / (color + vec3(1.0));                   // Reinhard
+    //color = color / (color + vec3(1.0));                   // Reinhard
+    color = clamp(color, 0.0, 1.0);
     color = pow(color, vec3(1.0 / 2.2));                   // linéaire -> sRGB
-    fragColor = vec4(color, 1.0);
+    fragColor = vec4(color, uOpacity);
+    return;
 }

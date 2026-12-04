@@ -346,7 +346,6 @@ Mesh Mesh::terrainV2(int longueur, int largeur, TerrainParams params)
     for (int z = 0; z < largeur; z++)
     {
         for (int x = 0; x < longueur; x++){
-
             float height = Mesh::getHeight(longueur, largeur, x, z, params);
 
             m.positions.emplace_back(
@@ -389,6 +388,47 @@ Mesh Mesh::terrainV2(int longueur, int largeur, TerrainParams params)
     m.computeTangents();
     m.upload();
 
+    return m;
+}
+
+Mesh Mesh::mer(int longueur, int largeur, float height){
+    Mesh m;
+
+    m.positions.emplace_back(
+        0,
+        height,
+        0
+    );
+
+    m.positions.emplace_back(
+        longueur,
+        height,
+        0
+    );
+
+    m.positions.emplace_back(
+        longueur,
+        height,
+        largeur
+    );
+
+    m.positions.emplace_back(
+        0,
+        height,
+        largeur
+    );
+
+    m.indices.push_back(0);
+    m.indices.push_back(1);
+    m.indices.push_back(2);
+
+    m.indices.push_back(2);
+    m.indices.push_back(3);
+    m.indices.push_back(0);
+
+    m.computeNormals();
+    m.computeTangents();
+    m.upload();
 
     return m;
 }

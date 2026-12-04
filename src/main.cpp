@@ -102,43 +102,32 @@ int main() {
         Mesh sphereMesh = Mesh::sphere(3.0f, 32);
         sphereMesh.upload();
         float pourcentage = 0.2f;
-        // terrainMesh = Mesh::terrain(200,200,pourcentage);
-        // terrainMesh.upload();
-
-        FastNoiseLite::NoiseType noise1 = FastNoiseLite::NoiseType_OpenSimplex2;
-        FastNoiseLite::NoiseType noise2 = FastNoiseLite::NoiseType_Cellular;
-
+        
         Node root;
         Node terrainNode;
         terrainNode.mesh = &terrainMesh;
         terrainNode.material.mode = 1; // couleurs par hauteur/pente
-        terrainNode.material.color = glm::vec3(0.80f, 0.74f, 0.58f);
-        terrainNode.material.roughness = 0.f;
         root.addChild(&terrainNode);
         TerrainParams ParamsTerrain;
-        // Node marker; // exemple de nœud enfant avec matériau PBR classique
-        // marker.mesh = &sphereMesh;
-        // marker.material.color = glm::vec3(0.9f, 0.2f, 0.2f);
-        // marker.material.roughness = 0.3f;
-        // marker.transform.position = glm::vec3(0.0f, 45.0f, 0.0f);
         // root.addChild(&marker);
         int longueur = 300;
         int largeur = 200;
+        int nbCorail = 100;
+
+        float seaHeight = 0;
+
+        Mesh merMesh;
+        Node merNode;
+        merNode.mesh = &merMesh;
+        merNode.material.color = glm::vec3(0.1, 0.1, 0.6);
+        merNode.material.opacity = 0.6;
+        root.addChild(&merNode);
 
         // ----------------------- CORAIL ----------------------------------
 
-        std::vector<Node> Coraux(50);
+        std::vector<Node> CorauxR(nbCorail);
 
-        for(int i = 0; i < 50; i++){
-            root.addChild(&Coraux[i]);
-            Coraux[i].mesh = &sphereMesh;
-            Coraux[i].material.color = glm::vec3(0.9f, 0.2f, 0.2f);
-            float x = ((float)rand() / (float)RAND_MAX) * longueur;
-            float z = ((float)rand() / (float)RAND_MAX) * largeur;
-            float y = Mesh::getHeight(longueur, largeur, x, z, ParamsTerrain);
-
-            Coraux[i].transform.position = glm::vec3(x, y, z);
-        }
+        
 
         Camera camera;
         double last = glfwGetTime();
@@ -171,6 +160,7 @@ int main() {
             changed |= ImGui::SliderFloat("Profondeur 3eme bosse", &ParamsTerrain.height3, 0.f, 100.0f);
             changed |= ImGui::SliderFloat("Longueur 1ere bosse", &ParamsTerrain.length1, 0.f, 0.5f);
             changed |= ImGui::SliderFloat("Longueur 2eme bosse", &ParamsTerrain.length2, 0.f, 0.5f);
+            changed |= ImGui::SliderFloat("Hauteur de la mer", &seaHeight, -10.f, 10.f);
             changed |= ImGui::Combo("Bruit 1", (int*)&ParamsTerrain.noiseType1, "OpenSimplex2\0Cellular\0Perlin\0ValueCubic\0");
             changed |= ImGui::Combo("Bruit 2", (int*)&ParamsTerrain.noiseType2, "OpenSimplex2\0Cellular\0Perlin\0ValueCubic\0");
             if (changed) app.regenerate = true;
@@ -193,6 +183,17 @@ int main() {
                 if (terrainMesh.uploaded() == false){
                     terrainMesh.upload();
                 }
+                for(int i = 0; i < nbCorail; i++){
+                    root.addChild(&CorauxR[i]);
+                    CorauxR[i].mesh = &sphereMesh;
+                    CorauxR[i].material.color = glm::vec3(0.9f, 0.2f, 0.2f);
+                    float x = ((float)rand() / (float)RAND_MAX) * longueur;
+                    float z = ((float)rand() / (float)RAND_MAX) * largeur;
+                    float y = Mesh::getHeight(longueur, largeur, x, z, ParamsTerrain);
+
+                    CorauxR[i].transform.position = glm::vec3(x, y, z);
+                }
+                merMesh = Mesh::mer(longueur, largeur, seaHeight);
             }
 
             int w, h;

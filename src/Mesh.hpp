@@ -79,6 +79,7 @@ public:
     static Mesh terrain(int longueur, int largeur, double pourcentage);
     static float getHeight(int longueur, int largeur, float x, float z, TerrainParams params);
     static Mesh terrainV2(int longueur, int largeur, TerrainParams params);
+    static Mesh mer(int longueur, int largeur, float height);
 
 private:
     GLuint vao_ = 0;
