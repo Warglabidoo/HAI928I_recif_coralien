@@ -9,6 +9,8 @@
 float Coral::fitness(float x, float z, TerrainParams params){
     float fit = 1;
 
+    // ------------------ DEPTH -----------------------
+
     float depth = -Mesh::getHeight(x, z, params);
     if(min_depth > depth || max_depth < depth){
         return 0;
@@ -17,7 +19,13 @@ float Coral::fitness(float x, float z, TerrainParams params){
     float n = std::max(ideal_depth - min_depth, max_depth - ideal_depth);
     float depth_fit = 1 - diff/n;
 
-    fit = fit * depth_fit;
+    // ------------------ SLOPE -----------------------
+
+    float slope = Mesh::getSlope(x, z, params);
+    float slope_diff = abs(slope - ideal_slope);
+    float slope_fit = std::max(0.0, 1.0 - slope_diff/20);
+
+    fit = depth_fit * slope_fit;
 
     return fit;
 }

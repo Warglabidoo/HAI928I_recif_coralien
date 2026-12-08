@@ -187,7 +187,7 @@ int main() {
                     CorauxR[i].mesh = &sphereMesh;
                     CorauxR[i].material.color = glm::vec3(0.9f, 0.2f, 0.2f);
                     
-                    glm::vec3 pos = corail1.instanciate(ParamsTerrain, 10);
+                    glm::vec3 pos = corail1.instanciate(ParamsTerrain, 100);
 
                     CorauxR[i].transform.position = pos;
                 }

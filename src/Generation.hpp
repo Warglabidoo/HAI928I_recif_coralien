@@ -23,7 +23,7 @@ public:
     float flow = 1;
 
     float light = 1;
-    float slope = 1;
+    float ideal_slope = 0.5;
 
     Coral() = default;
     ~Coral() = default;

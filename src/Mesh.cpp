@@ -305,8 +305,6 @@ float Mesh::getHeight(float x, float z, TerrainParams params){
     if (params.longueur < 2 || params.largeur < 2)
         return 0;
 
-    
-
     FastNoiseLite noise;
     noise.SetNoiseType(params.noiseType1);
     noise.SetSeed(params.seed1);
@@ -337,6 +335,21 @@ float Mesh::getHeight(float x, float z, TerrainParams params){
     height = height + vnoise1 * 5 + vnoise2 * 5;
 
     return height;
+}
+
+float Mesh::getSlope(float x, float z, TerrainParams params) {
+    float step = 0.01f;
+
+    float h = getHeight(x, z, params);
+    float hx = getHeight(x + step, z, params);
+    float hz = getHeight(x, z + step, params);
+
+    float dx = (hx - h) / step;
+    float dz = (hz - h) / step;
+
+    float slope = sqrt(dx * dx + dz * dz);
+
+    return slope;
 }
 
 Mesh Mesh::terrainV2(TerrainParams params)

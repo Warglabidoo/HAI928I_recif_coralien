@@ -82,9 +82,12 @@ public:
     // Sphère UV avec normales analytiques (faces vers l'extérieur).
     static Mesh sphere(float radius, int segments);
     static Mesh terrain(int longueur, int largeur, double pourcentage);
-    static float getHeight(float x, float z, TerrainParams params);
     static Mesh terrainV2(TerrainParams params);
     static Mesh mer(TerrainParams params);
+
+    // ------------ UTILS ------------
+    static float getHeight(float x, float z, TerrainParams params);
+    static float getSlope(float x, float z, TerrainParams params);
 
 private:
     GLuint vao_ = 0;
