@@ -301,8 +301,8 @@ float cosineDescent(float t, float depth)
     return -depth * 0.5f * (1.0f - cos(t * glm::pi<float>()));
 }
 
-float Mesh::getHeight(int longueur, int largeur, float x, float z, TerrainParams params){
-    if (longueur < 2 || largeur < 2)
+float Mesh::getHeight(float x, float z, TerrainParams params){
+    if (params.longueur < 2 || params.largeur < 2)
         return 0;
 
     
@@ -321,7 +321,7 @@ float Mesh::getHeight(int longueur, int largeur, float x, float z, TerrainParams
     float vnoise2 = noise2.GetNoise((float)x, (float)z);
 
     // Position normalisée sur la longueur
-    float t = (float)x / (longueur - 1);
+    float t = (float)x / (params.longueur - 1);
     float height;
     if (t < params.length1){
         float localT = t / params.length1;
@@ -339,14 +339,14 @@ float Mesh::getHeight(int longueur, int largeur, float x, float z, TerrainParams
     return height;
 }
 
-Mesh Mesh::terrainV2(int longueur, int largeur, TerrainParams params)
+Mesh Mesh::terrainV2(TerrainParams params)
 {
     Mesh m;
 
-    for (int z = 0; z < largeur; z++)
+    for (int z = 0; z < params.largeur; z++)
     {
-        for (int x = 0; x < longueur; x++){
-            float height = Mesh::getHeight(longueur, largeur, x, z, params);
+        for (int x = 0; x < params.longueur; x++){
+            float height = Mesh::getHeight(x, z, params);
 
             m.positions.emplace_back(
                 x,
@@ -355,8 +355,8 @@ Mesh Mesh::terrainV2(int longueur, int largeur, TerrainParams params)
             );
 
             m.uvs.emplace_back(
-                (float)x / (longueur - 1),
-                (float)z / (largeur - 1)
+                (float)x / (params.longueur - 1),
+                (float)z / (params.largeur - 1)
             );
 
             m.normals.emplace_back(0, 1, 0);
@@ -365,13 +365,13 @@ Mesh Mesh::terrainV2(int longueur, int largeur, TerrainParams params)
     }
 
     // Indices
-    for (int z = 0; z < largeur - 1; z++)
+    for (int z = 0; z < params.largeur - 1; z++)
     {
-        for (int x = 0; x < longueur - 1; x++)
+        for (int x = 0; x < params.longueur - 1; x++)
         {
-            unsigned int a = z * longueur + x;
+            unsigned int a = z * params.longueur + x;
             unsigned int b = a + 1;
-            unsigned int c = (z + 1) * longueur + x;
+            unsigned int c = (z + 1) * params.longueur + x;
             unsigned int d = c + 1;
 
             m.indices.push_back(a);
@@ -391,31 +391,31 @@ Mesh Mesh::terrainV2(int longueur, int largeur, TerrainParams params)
     return m;
 }
 
-Mesh Mesh::mer(int longueur, int largeur, float height){
+Mesh Mesh::mer(TerrainParams params){
     Mesh m;
 
     m.positions.emplace_back(
         0,
-        height,
+        params.sea_height,
         0
     );
 
     m.positions.emplace_back(
-        longueur,
-        height,
+        params.longueur,
+        params.sea_height,
         0
     );
 
     m.positions.emplace_back(
-        longueur,
-        height,
-        largeur
+        params.longueur,
+        params.sea_height,
+        params.largeur
     );
 
     m.positions.emplace_back(
         0,
-        height,
-        largeur
+        params.sea_height,
+        params.largeur
     );
 
     m.indices.push_back(0);

@@ -11,6 +11,9 @@ struct AABB {
 };
 
 struct TerrainParams {
+    int longueur = 300;
+    int largeur = 200;
+
     int seed1 = 42;
     int seed2 = 43;
 
@@ -21,6 +24,8 @@ struct TerrainParams {
     float length1 = 0.25f;
     float length2 = 0.45f;
     float length3 = 0.30f;
+
+    float sea_height = 0;
 
     FastNoiseLite::NoiseType noiseType1 = FastNoiseLite::NoiseType_OpenSimplex2;
     FastNoiseLite::NoiseType noiseType2 = FastNoiseLite::NoiseType_Cellular;
@@ -77,9 +82,9 @@ public:
     // Sphère UV avec normales analytiques (faces vers l'extérieur).
     static Mesh sphere(float radius, int segments);
     static Mesh terrain(int longueur, int largeur, double pourcentage);
-    static float getHeight(int longueur, int largeur, float x, float z, TerrainParams params);
-    static Mesh terrainV2(int longueur, int largeur, TerrainParams params);
-    static Mesh mer(int longueur, int largeur, float height);
+    static float getHeight(float x, float z, TerrainParams params);
+    static Mesh terrainV2(TerrainParams params);
+    static Mesh mer(TerrainParams params);
 
 private:
     GLuint vao_ = 0;

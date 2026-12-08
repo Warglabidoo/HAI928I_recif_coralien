@@ -20,6 +20,7 @@ add_executable(procgen
   src/Node.cpp
   src/Camera.cpp
   src/ObjLoader.cpp
+  src/Generation.cpp
 )
 target_include_directories(procgen PRIVATE src)
 target_link_libraries(procgen PRIVATE OpenGL::GL GLEW::GLEW glfw glm::glm)

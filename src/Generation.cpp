@@ -1,0 +1,43 @@
+#include "Generation.hpp"
+#include <cstdlib>
+#include <cmath>
+#include <glm/ext/vector_float3.hpp>
+#include <stdlib.h>
+#include <algorithm>
+#include <iostream>
+
+float Coral::fitness(float x, float z, TerrainParams params){
+    float fit = 1;
+
+    float depth = -Mesh::getHeight(x, z, params);
+    if(min_depth > depth || max_depth < depth){
+        return 0;
+    }
+    float diff = abs(depth - ideal_depth);
+    float n = std::max(ideal_depth - min_depth, max_depth - ideal_depth);
+    float depth_fit = 1 - diff/n;
+
+    fit = fit * depth_fit;
+
+    return fit;
+}
+
+glm::vec3 Coral::instanciate(TerrainParams params, int nb_try){
+    float max_fit = 0;
+    glm::vec3 max_pos = glm::vec3(0);
+
+    for(int i = 0; i < nb_try; i++){
+        float x = ((float)rand() / (float)RAND_MAX) * params.longueur;
+        float z = ((float)rand() / (float)RAND_MAX) * params.largeur;
+        float y = Mesh::getHeight(x, z, params);
+
+        float fit = fitness(x, z, params);
+
+        if(fit > max_fit){
+            max_fit = fit;
+            max_pos = glm::vec3(x, y, z);
+        }
+    }
+
+    return max_pos;
+}

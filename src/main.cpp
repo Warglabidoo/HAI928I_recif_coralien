@@ -14,6 +14,7 @@
 #include "Node.hpp"
 #include "Shader.hpp"
 #include "FastNoiseLite.h"
+#include "Generation.hpp"
 
 #include "imgui.h"
 #include "imgui_impl_glfw.h"
@@ -110,11 +111,7 @@ int main() {
         root.addChild(&terrainNode);
         TerrainParams ParamsTerrain;
         // root.addChild(&marker);
-        int longueur = 300;
-        int largeur = 200;
         int nbCorail = 100;
-
-        float seaHeight = 0;
 
         Mesh merMesh;
         Node merNode;
@@ -124,6 +121,8 @@ int main() {
         root.addChild(&merNode);
 
         // ----------------------- CORAIL ----------------------------------
+
+        Coral corail1;
 
         std::vector<Node> CorauxR(nbCorail);
 
@@ -153,14 +152,14 @@ int main() {
                 ParamsTerrain.seed2 = distrib(gen);
                 changed = true;
             }
-            changed |= ImGui::SliderInt("Longueur terrain", &longueur, 100, 1000);
-            changed |= ImGui::SliderInt("Largeur terrain", &largeur, 100, 1000);
+            changed |= ImGui::SliderInt("Longueur terrain", &ParamsTerrain.longueur, 100, 1000);
+            changed |= ImGui::SliderInt("Largeur terrain", &ParamsTerrain.largeur, 100, 1000);
             changed |= ImGui::SliderFloat("Profondeur 1ere bosse", &ParamsTerrain.height1, 0.f, 50.0f);
             changed |= ImGui::SliderFloat("Profondeur 2eme bosse", &ParamsTerrain.height2, 0.f, 50.0f);
-            changed |= ImGui::SliderFloat("Profondeur 3eme bosse", &ParamsTerrain.height3, 0.f, 100.0f);
+            changed |= ImGui::SliderFloat("Profondeur 3eme bosse", &ParamsTerrain.height3, 0.f, 300.0f);
             changed |= ImGui::SliderFloat("Longueur 1ere bosse", &ParamsTerrain.length1, 0.f, 0.5f);
             changed |= ImGui::SliderFloat("Longueur 2eme bosse", &ParamsTerrain.length2, 0.f, 0.5f);
-            changed |= ImGui::SliderFloat("Hauteur de la mer", &seaHeight, -10.f, 10.f);
+            changed |= ImGui::SliderFloat("Hauteur de la mer", &ParamsTerrain.sea_height, -10.f, 10.f);
             changed |= ImGui::Combo("Bruit 1", (int*)&ParamsTerrain.noiseType1, "OpenSimplex2\0Cellular\0Perlin\0ValueCubic\0");
             changed |= ImGui::Combo("Bruit 2", (int*)&ParamsTerrain.noiseType2, "OpenSimplex2\0Cellular\0Perlin\0ValueCubic\0");
             if (changed) app.regenerate = true;
@@ -177,7 +176,7 @@ int main() {
             if (app.regenerate) {
                 app.regenerate = false;
                 //terrainMesh = buildTerrain(app.terrain); // l'ancien mesh est libéré (move-assign)
-                terrainMesh = Mesh::terrainV2(longueur,largeur,ParamsTerrain);
+                terrainMesh = Mesh::terrainV2(ParamsTerrain);
                 //terrainMesh = Mesh::terrain(200,200,pourcentage);
                 //terrainMesh = Mesh::sphere(200,200);
                 if (terrainMesh.uploaded() == false){
@@ -187,13 +186,12 @@ int main() {
                     root.addChild(&CorauxR[i]);
                     CorauxR[i].mesh = &sphereMesh;
                     CorauxR[i].material.color = glm::vec3(0.9f, 0.2f, 0.2f);
-                    float x = ((float)rand() / (float)RAND_MAX) * longueur;
-                    float z = ((float)rand() / (float)RAND_MAX) * largeur;
-                    float y = Mesh::getHeight(longueur, largeur, x, z, ParamsTerrain);
+                    
+                    glm::vec3 pos = corail1.instanciate(ParamsTerrain, 10);
 
-                    CorauxR[i].transform.position = glm::vec3(x, y, z);
+                    CorauxR[i].transform.position = pos;
                 }
-                merMesh = Mesh::mer(longueur, largeur, seaHeight);
+                merMesh = Mesh::mer(ParamsTerrain);
             }
 
             int w, h;
