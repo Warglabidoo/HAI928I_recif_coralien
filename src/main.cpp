@@ -120,12 +120,22 @@ int main() {
         merNode.material.opacity = 0.6;
         root.addChild(&merNode);
 
+        Mesh arrowsMesh;
+        Node arrowsNode;
+        arrowsNode.mesh = &arrowsMesh;
+        arrowsNode.material.color = glm::vec3(0.1, 0.7, 0.1);
+        root.addChild(&arrowsNode);
+
         // ----------------------- CORAIL ----------------------------------
 
         Coral corail1;
 
         std::vector<Node> CorauxR(nbCorail);
-
+        for (int i = 0; i < nbCorail; i++){
+            CorauxR[i].mesh = &sphereMesh;
+            CorauxR[i].material.color = glm::vec3(0.9f, 0.2f, 0.2f);
+            root.addChild(&CorauxR[i]);
+        }
         
 
         Camera camera;
@@ -146,11 +156,14 @@ int main() {
             ImGui::NewFrame();
             ImGui::Begin("Terrain");
             bool changed = false;
-
+            bool waterFLow = false;
             if (ImGui::Button("Nouvelle seed")) {
                 ParamsTerrain.seed1 = distrib(gen);
                 ParamsTerrain.seed2 = distrib(gen);
                 changed = true;
+            }
+            if (ImGui::Button("Calcul courant marin")) {
+                waterFLow = true;
             }
             changed |= ImGui::SliderInt("Longueur terrain", &ParamsTerrain.longueur, 100, 1000);
             changed |= ImGui::SliderInt("Largeur terrain", &ParamsTerrain.largeur, 100, 1000);
@@ -175,6 +188,8 @@ int main() {
             }
             if (app.regenerate) {
                 app.regenerate = false;
+                arrowsMesh = Mesh{};
+                ParamsTerrain.grid.clear();
                 //terrainMesh = buildTerrain(app.terrain); // l'ancien mesh est libéré (move-assign)
                 terrainMesh = Mesh::terrainV2(ParamsTerrain);
                 //terrainMesh = Mesh::terrain(200,200,pourcentage);
@@ -183,17 +198,19 @@ int main() {
                     terrainMesh.upload();
                 }
                 for(int i = 0; i < nbCorail; i++){
-                    root.addChild(&CorauxR[i]);
-                    CorauxR[i].mesh = &sphereMesh;
-                    CorauxR[i].material.color = glm::vec3(0.9f, 0.2f, 0.2f);
-                    
-                    glm::vec3 pos = corail1.instanciate(ParamsTerrain, 100);
-
-                    CorauxR[i].transform.position = pos;
+                    CorauxR[i].transform.position = corail1.instanciate(ParamsTerrain, 100);
                 }
                 merMesh = Mesh::mer(ParamsTerrain);
             }
-
+            
+            if (waterFLow){
+                Mesh::waterFlow(ParamsTerrain);
+                arrowsMesh = Mesh::currentVectors(ParamsTerrain, 15.f);
+                if (arrowsMesh.uploaded() == false){
+                    arrowsMesh.upload();
+                }
+                waterFLow = false;
+            }
             int w, h;
             glfwGetFramebufferSize(window, &w, &h);
             if (w == 0 || h == 0) { glfwSwapBuffers(window); continue; } // fenêtre minimisée

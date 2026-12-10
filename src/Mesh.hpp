@@ -3,11 +3,25 @@
 #include <glm/glm.hpp>
 #include <vector>
 #include "FastNoiseLite.h"
+#include <vector>
 
 struct AABB {
     glm::vec3 min{0.0f}, max{0.0f};
     glm::vec3 center() const { return (min + max) * 0.5f; }
     glm::vec3 size() const { return max - min; }
+};
+
+struct Cell {
+    float b;  // Hauteur du fond marin
+    float d;  // Profondeur d'eau
+
+    float fL = 0.f; // Flux vers la gauche, x-1
+    float fR = 0.f; // Flux vers la droite, x+1
+    float fT = 0.f; // Flux vers le haut, z-1
+    float fB = 0.f; // Flux vers le bas, z+1
+
+    float u = 0.f; // vitesse courant x
+    float v = 0.f; // vitesse courant z
 };
 
 struct TerrainParams {
@@ -29,6 +43,8 @@ struct TerrainParams {
 
     FastNoiseLite::NoiseType noiseType1 = FastNoiseLite::NoiseType_OpenSimplex2;
     FastNoiseLite::NoiseType noiseType2 = FastNoiseLite::NoiseType_Cellular;
+
+    std::vector<std::vector<Cell>> grid;
 };
 // Maillage indexé. Les données CPU sont publiques pour pouvoir être générées/modifiées
 // librement ; upload() les envoie au GPU (et peut être rappelé après modification).
@@ -82,12 +98,16 @@ public:
     // Sphère UV avec normales analytiques (faces vers l'extérieur).
     static Mesh sphere(float radius, int segments);
     static Mesh terrain(int longueur, int largeur, double pourcentage);
-    static Mesh terrainV2(TerrainParams params);
-    static Mesh mer(TerrainParams params);
+    static Mesh terrainV2(TerrainParams& params);
+    static Mesh mer(TerrainParams& params);
 
     // ------------ UTILS ------------
-    static float getHeight(float x, float z, TerrainParams params);
-    static float getSlope(float x, float z, TerrainParams params);
+    static float getHeight(float x, float z, TerrainParams& params);
+    static float getSlope(float x, float z, TerrainParams& params);
+
+    static Mesh currentVectors(TerrainParams& params, float scale);
+    static void fillCell(TerrainParams& params);
+    static void waterFlow(TerrainParams& params);
 
 private:
     GLuint vao_ = 0;
