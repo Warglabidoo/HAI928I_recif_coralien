@@ -22,6 +22,8 @@ struct Cell {
 
     float u = 0.f; // vitesse courant x
     float v = 0.f; // vitesse courant z
+
+    float nbCoral = 0;
 };
 
 struct TerrainParams {
@@ -105,9 +107,9 @@ public:
     static float getHeight(float x, float z, TerrainParams& params);
     static float getSlope(float x, float z, TerrainParams& params);
 
-    static Mesh currentVectors(TerrainParams& params, float scale);
-    static void fillCell(TerrainParams& params);
-    static void waterFlow(TerrainParams& params);
+    static Mesh currentVectors(TerrainParams& params, float scale, int cellSize = 4);
+    static void fillCell(TerrainParams& params, std::vector<std::vector<int>>& nbCoralGrid, int cellSize);
+    static void waterFlow(TerrainParams& params, std::vector<std::vector<int>>& nbCoralGrid, int cellSize = 4);
 
 private:
     GLuint vao_ = 0;

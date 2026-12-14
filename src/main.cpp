@@ -8,6 +8,7 @@
 #include <iostream>
 #include <random>
 #include <ctime>
+#include <deque>
 
 #include "Camera.hpp"
 #include "Mesh.hpp"
@@ -129,14 +130,17 @@ int main() {
         // ----------------------- CORAIL ----------------------------------
 
         Coral corail1;
+        /* corail1.max_depth = 70;
+        corail1.ideal_depth = 20; */
 
-        std::vector<Node> CorauxR(nbCorail);
+        std::deque<Node> CorauxR(nbCorail);
         for (int i = 0; i < nbCorail; i++){
             CorauxR[i].mesh = &sphereMesh;
             CorauxR[i].material.color = glm::vec3(0.9f, 0.2f, 0.2f);
             root.addChild(&CorauxR[i]);
         }
-        
+        std::vector<std::vector<int>> nbCoralGrid(ParamsTerrain.largeur, std::vector<int>(ParamsTerrain.longueur));
+        int addNbCoral = 0;
 
         Camera camera;
         double last = glfwGetTime();
@@ -165,6 +169,7 @@ int main() {
             if (ImGui::Button("Calcul courant marin")) {
                 waterFLow = true;
             }
+            ImGui::InputInt("Ajouter des coraux", &addNbCoral);
             changed |= ImGui::SliderInt("Longueur terrain", &ParamsTerrain.longueur, 100, 1000);
             changed |= ImGui::SliderInt("Largeur terrain", &ParamsTerrain.largeur, 100, 1000);
             changed |= ImGui::SliderFloat("Profondeur 1ere bosse", &ParamsTerrain.height1, 0.f, 50.0f);
@@ -192,6 +197,7 @@ int main() {
                 ParamsTerrain.grid.clear();
                 //terrainMesh = buildTerrain(app.terrain); // l'ancien mesh est libéré (move-assign)
                 terrainMesh = Mesh::terrainV2(ParamsTerrain);
+                nbCoralGrid = std::vector<std::vector<int>>(ParamsTerrain.largeur, std::vector<int>(ParamsTerrain.longueur));
                 //terrainMesh = Mesh::terrain(200,200,pourcentage);
                 //terrainMesh = Mesh::sphere(200,200);
                 if (terrainMesh.uploaded() == false){
@@ -199,13 +205,32 @@ int main() {
                 }
                 for(int i = 0; i < nbCorail; i++){
                     CorauxR[i].transform.position = corail1.instanciate(ParamsTerrain, 100);
+                    int posX = static_cast<int>(CorauxR[i].transform.position.x);
+                    int posZ = static_cast<int>(CorauxR[i].transform.position.z);
+                    nbCoralGrid[posZ][posX] += 1;
                 }
                 merMesh = Mesh::mer(ParamsTerrain);
             }
+            if (addNbCoral > 0){
+                int nbCoraux = CorauxR.size();
+                for(int i = 0; i < addNbCoral ; i++){
+                    CorauxR.emplace_back();
+                    CorauxR[nbCoraux + i].mesh = &sphereMesh;
+                    CorauxR[nbCoraux + i].material.color = glm::vec3(0.9f, 0.2f, 0.2f);
+                    root.addChild(&CorauxR[nbCoraux + i]);
+                    CorauxR[nbCoraux + i].transform.position = corail1.instanciate(ParamsTerrain, 100);
+                    int posX = static_cast<int>(CorauxR[nbCoraux + i].transform.position.x);
+                    int posZ = static_cast<int>(CorauxR[nbCoraux + i].transform.position.z);
+                    nbCoralGrid[posZ][posX] += 1;
+                }
+                nbCorail += addNbCoral;
+                addNbCoral = 0;
+            }
             
             if (waterFLow){
-                Mesh::waterFlow(ParamsTerrain);
-                arrowsMesh = Mesh::currentVectors(ParamsTerrain, 15.f);
+                int cellSize = 10;
+                Mesh::waterFlow(ParamsTerrain, nbCoralGrid, cellSize);
+                arrowsMesh = Mesh::currentVectors(ParamsTerrain,1.f, cellSize);
                 if (arrowsMesh.uploaded() == false){
                     arrowsMesh.upload();
                 }

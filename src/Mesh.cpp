@@ -448,112 +448,103 @@ Mesh Mesh::mer(TerrainParams& params){
 
 //------------------Water Flow ----------------------
 
-Mesh Mesh::currentVectors(TerrainParams& params, float scale){
+Mesh Mesh::currentVectors(TerrainParams& params, float scale, int cellSize){
+    int gridZ = params.largeur / cellSize;
+    int gridX = params.longueur / cellSize;
+    float vmax = 1e-9f;
+    for (int z = 1; z < gridZ - 1; z++)
+        for (int x = 1; x < gridX - 1; x++)
+            vmax = std::max(vmax, std::hypot(params.grid[z][x].u, params.grid[z][x].v));
     Mesh m;
     std::cout << "debut fleches " << std::endl;
-    for (int z = 1; z < params.largeur - 1; z += 5) {
-        for (int x = 1; x < params.longueur - 1; x += 5) {
+    for (int z = 1; z < gridZ - 1; z ++) {
+        for (int x = 1; x < gridX - 1; x ++) {
 
             const Cell& cell = params.grid[z][x];
 
-            // Vecteur dans le plan XZ.
             glm::vec2 dir(cell.u, cell.v);
-
             float speed = glm::length(dir);
-
-            if (speed < 0.0001f)
-                continue;
-
-            dir = glm::normalize(dir);
-
-            // Perpendiculaire au vecteur.
+            if (speed < 1e-5f) continue;
+            dir /= speed;
             glm::vec2 side(-dir.y, dir.x);
 
-            // Position au centre de la cellule.
-            glm::vec3 start(
-                x + 0.5f,
-                cell.b + 0.15f,
-                z + 0.5f
-            );
+            glm::vec2 p0((x + 0.5f) * cellSize, (z + 0.5f) * cellSize);   // centre de la cellule
+            float y = params.sea_height + 0.5f;                  // à la surface de la mer
 
-            // Longueur de la flèche.
-            float length = speed * scale;
-            length = std::clamp(length, 0.3f, 25.0f);
-
-            float shaftWidth = 0.07f;
-            float headWidth = 0.22f;
+            /* float length = std::clamp(speed * scale, 0.3f * cellSize, 1.5f * cellSize); */
+            float length = cellSize * scale * (speed / vmax);
+            length = std::max(length, 0.15f * cellSize);
             float headLength = length * 0.3f;
+            float shaft = 0.07f /* * cellSize */, head = 0.22f /* * cellSize */;
 
-            glm::vec2 end2 = glm::vec2(start.x, start.z) + dir * length;
-            glm::vec2 baseHead2 = end2 - dir * headLength;
+            glm::vec2 tip = p0 + dir * length;
+            glm::vec2 bh  = tip - dir * headLength;
 
-            glm::vec2 p0 = glm::vec2(start.x, start.z);
-            glm::vec2 p1 = p0 + side * shaftWidth;
-            glm::vec2 p2 = baseHead2 + side * shaftWidth;
-            glm::vec2 p3 = baseHead2 + side * headWidth;
-            glm::vec2 p4 = end2;
-            glm::vec2 p5 = baseHead2 - side * headWidth;
-            glm::vec2 p6 = baseHead2 - side * shaftWidth;
-            glm::vec2 p7 = p0 - side * shaftWidth;
-
-            std::vector<glm::vec2> points = {
-                p0, p1, p2, p3, p4, p5, p6, p7
+            glm::vec2 pts[7] = {
+                p0 + side * shaft, bh + side * shaft, bh + side * head, tip,
+                bh - side * head,  bh - side * shaft, p0 - side * shaft
             };
 
-            unsigned int offset = static_cast<unsigned int>(m.positions.size());
-
-            for (const auto& p : points) {
-                m.positions.emplace_back(p.x, start.y, p.y);
-                m.uvs.emplace_back(0.0f, 0.0f);
-                m.normals.emplace_back(0.0f, 1.0f, 0.0f);
+            unsigned o = (unsigned)m.positions.size();
+            for (int k = 0; k < 7; k++){
+                m.positions.emplace_back(pts[k].x, y, pts[k].y);
+                m.uvs.emplace_back(0.f, 0.f);
+                m.normals.emplace_back(0.f, 1.f, 0.f);
                 m.scalars.push_back(speed);
             }
-
-            // Triangulation de la flèche.
-            m.indices.insert(m.indices.end(), {
-                offset + 0, offset + 1, offset + 2,
-                offset + 0, offset + 2, offset + 6,
-                offset + 6, offset + 2, offset + 3,
-                offset + 6, offset + 3, offset + 5,
-                offset + 3, offset + 4, offset + 5
-            });
+            m.indices.insert(m.indices.end(), { o+6, o+0, o+1,  o+6, o+1, o+5,  o+2, o+3, o+4 });
         }
     }
-
     m.computeNormals();
     m.computeTangents();
-    std::cout << "Mesh fleches all fine normalement" << std::endl;
     return m;
 }
 
-void Mesh::fillCell(TerrainParams& params){
 
-    for (int z = 0; z < params.largeur; z++){
-        for (int x = 0; x < params.longueur; x++){
-            params.grid[z][x].b = Mesh::getHeight(x, z, params);
-            params.grid[z][x].d = std::max(0.f, params.sea_height - params.grid[z][x].b);
+
+void Mesh::fillCell(TerrainParams& params, std::vector<std::vector<int>>& nbCoralGrid, int cellSize){
+    int gridZ = params.largeur / cellSize;
+    int gridX = params.longueur / cellSize;
+    params.grid.assign(gridZ, std::vector<Cell>(gridX));
+
+    for (int gz = 0; gz < gridZ; gz++)
+        for (int gx = 0; gx < gridX; gx++){
+            float sum = 0.f; int nb = 0;
+            for (int z = gz * cellSize; z < (gz + 1) * cellSize; z++){
+                for (int x = gx * cellSize; x < (gx + 1) * cellSize; x++){
+                    sum += getHeight(x, z, params);
+                    nb  += nbCoralGrid[z][x];
+                }
+            }
+            Cell& c = params.grid[gz][gx];
+            c.b = sum / (cellSize * cellSize);
+            c.d = std::max(0.f, params.sea_height - c.b);
+            c.nbCoral = (float)nb;
         }
     }
-}
 
 
-void Mesh::waterFlow(TerrainParams& params){
-    params.grid.assign(params.largeur, std::vector<Cell>(params.longueur));
 
-    fillCell(params);
+void Mesh::waterFlow(TerrainParams& params, std::vector<std::vector<int>>& nbCoralGrid, int cellSize){
+    //params.grid.assign(params.largeur, std::vector<Cell>(params.longueur));
+
+    fillCell(params, nbCoralGrid, cellSize);
     auto& G = params.grid;
     float gravity = 9.81f;
-    float pipeLength = 1.0f;
-    float pipeArea = 1.0f;
+    float pipeLength = cellSize;
+    float pipeArea = cellSize;
     float deltaTime = 0.02f;
-    float alpha = 0.05f;
+    float alpha = 0.001f;
+    const float coralDrag = 0.15f;
+    int gridZ = params.largeur / cellSize;
+    int gridX = params.longueur / cellSize;
 
-    auto H = [&](int z, int x){ return G[z][x].b + G[z][x].d + alpha * x; };
-    std::vector<std::vector<float>> d0(params.largeur, std::vector<float>(params.longueur));
+    auto H = [&](int z, int x){ return G[z][x].b + G[z][x].d + alpha * cellSize * x /* + 2.f* nbCoralGrid[z][x] */; };
+    std::vector<std::vector<float>> d0(gridZ, std::vector<float>(gridX));
 
 
-    for (int z = 0; z < params.largeur; z++){
-        for (int x = 0; x < params.longueur; x++){
+    for (int z = 0; z < gridZ; z++){
+        for (int x = 0; x < gridX; x++){
             d0[z][x] = G[z][x].d;
         }
     }
@@ -561,28 +552,29 @@ void Mesh::waterFlow(TerrainParams& params){
 
 
     for (int i = 0; i < 500; i++){
-        for (int z = 1; z < params.largeur - 1; z++){
-            for (int x = 1; x < params.longueur - 1; x++){
+        for (int z = 1; z < gridZ - 1; z++){
+            for (int x = 1; x < gridX - 1; x++){
                 Cell& c = G[z][x];
                 if (c.d <= 0.f) { c.fL = c.fR = c.fT = c.fB = 0.f; continue; }
 
                 float h = H(z, x);
+                float k = deltaTime * pipeArea * gravity / pipeLength;
 
                 float HL = H(z, x-1);
                 float deltaHL = h - HL;
-                c.fL = std::max(0.0f, c.fL + deltaTime * pipeArea * gravity * deltaHL / pipeLength);
+                c.fL = std::max(0.0f, c.fL + k * deltaHL);
 
                 float HR = H(z, x +1);
                 float deltaHR = h - HR;
-                c.fR = std::max(0.0f, c.fR + deltaTime * pipeArea * gravity * deltaHR / pipeLength);
+                c.fR = std::max(0.0f, c.fR + k * deltaHR);
 
                 float HT = H(z-1, x);
                 float deltaHT = h - HT;
-                c.fT = std::max(0.0f, c.fT + deltaTime * pipeArea * gravity * deltaHT / pipeLength);
+                c.fT = std::max(0.0f, c.fT + k * deltaHT);
 
                 float HB = H(z+1,x);
                 float deltaHB = h - HB;
-                c.fB = std::max(0.0f, c.fB + deltaTime * pipeArea * gravity * deltaHB / pipeLength);
+                c.fB = std::max(0.0f, c.fB + k * deltaHB);
 
                 
                 float sumFlow = c.fL + c.fR + c.fT + c.fB;
@@ -590,22 +582,23 @@ void Mesh::waterFlow(TerrainParams& params){
                 float K = 1.0f;
 
                 if (requestedVolume > 0.0f) {
-                    K = std::min(1.0f, c.d / requestedVolume);
+                    K = std::min(1.0f, c.d * cellSize * cellSize/ requestedVolume);
                 }
 
-                c.fL *= K * damping;
-                c.fR *= K * damping;
-                c.fT *= K * damping;
-                c.fB *= K * damping;
+                float drag = std::max(0.3f, 1.f - coralDrag * c.nbCoral);
+                c.fL *= K * damping * drag;
+                c.fR *= K * damping * drag;
+                c.fT *= K * damping * drag;
+                c.fB *= K * damping * drag;
 
                 if (z == 1)                  c.fT = 0.f;
-                if (z == params.largeur - 2) c.fB = 0.f;
+                if (z == gridZ - 2) c.fB = 0.f;
                 if (x == 1)                  c.fL = 0.f;
 
             }
         }
-        for (int z = 1; z < params.largeur - 1; z++){
-            for (int x = 1; x < params.longueur - 1; x++){
+        for (int z = 1; z < gridZ - 1; z++){
+            for (int x = 1; x < gridX - 1; x++){
                 Cell& c = G[z][x];
                 Cell& c_top = G[z-1][x];
                 Cell& c_bot = G[z+1][x];
@@ -613,15 +606,15 @@ void Mesh::waterFlow(TerrainParams& params){
                 Cell& c_right = G[z][x+1];
                 float deltaVolume = deltaTime * (c_left.fR + c_right.fL + c_top.fB + c_bot.fT - (c.fR + c.fL + c.fT + c.fB));
 
-                c.d = std::max(0.f, c.d + deltaVolume);
+                c.d = std::max(0.f, c.d + deltaVolume / (cellSize * cellSize));
             }
         }
-        for (int z = 1; z < params.largeur - 1; z++){
-            G[z][params.longueur - 2].d = d0[z][params.longueur - 2];
+        for (int z = 1; z < gridZ - 1; z++){
+            G[z][gridX - 2].d = d0[z][gridX - 2];
         }
     }
-    for (int z = 1; z < params.largeur - 1; z++){
-        for (int x = 1; x < params.longueur - 1; x++){
+    for (int z = 1; z < gridZ - 1; z++){
+        for (int x = 1; x < gridX - 1; x++){
 
             Cell& cell = G[z][x];
 
@@ -635,27 +628,23 @@ void Mesh::waterFlow(TerrainParams& params){
 
             float deltaWX = G[z][x-1].fR - cell.fL + cell.fR - G[z][x+1].fL;
 
-            cell.u = 0.5f * deltaWX / dm;
+            cell.u = 0.5f * deltaWX / (dm * cellSize);
 
             float deltaWY = G[z-1][x].fB - cell.fT + cell.fB - G[z+1][x].fT;
 
-            cell.v = 0.5f * deltaWY / dm;
+            cell.v = 0.5f * deltaWY / (dm * cellSize);
             //std::cout << " x : " << x << " z : " << z << " u : " << cell.u << " v : " << cell.v << std::endl;
         }
     }
-    int z = params.largeur / 2;
+    float vmin = 1e9f, vmax = 0.f;
+    for (int z = 1; z < gridZ - 1; z++)
+        for (int x = 1; x < gridX - 1; x++){
+            const Cell& c = G[z][x];
+            float s = std::sqrt(c.u * c.u + c.v * c.v);
+            if (s > 1e-6f){ vmin = std::min(vmin, s); vmax = std::max(vmax, s); }
+        }
+    std::cout << "vitesse min " << vmin << " max " << vmax << std::endl;
 
-    /* for (int x = 0; x < params.longueur; x += 10) {
-        const Cell& c = G[z][x];
-
-        std::cout
-            << "x=" << x
-            << " b=" << c.b
-            << " d=" << c.d
-            << " u=" << c.u
-            << " v=" << c.v
-            << std::endl;
-    } */
     
     
     std::cout << "calcul waterFlow all fine normalement" << std::endl;
