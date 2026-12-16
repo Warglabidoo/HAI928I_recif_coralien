@@ -15,7 +15,8 @@
 #include "Node.hpp"
 #include "Shader.hpp"
 #include "FastNoiseLite.h"
-#include "Generation.hpp"
+#include "Coral.hpp"
+
 
 #include "imgui.h"
 #include "imgui_impl_glfw.h"
@@ -112,35 +113,52 @@ int main() {
         root.addChild(&terrainNode);
         TerrainParams ParamsTerrain;
         // root.addChild(&marker);
-        int nbCorail = 100;
-
+        
         Mesh merMesh;
         Node merNode;
         merNode.mesh = &merMesh;
         merNode.material.color = glm::vec3(0.1, 0.1, 0.6);
         merNode.material.opacity = 0.6;
         root.addChild(&merNode);
-
+        
         Mesh arrowsMesh;
         Node arrowsNode;
         arrowsNode.mesh = &arrowsMesh;
         arrowsNode.material.color = glm::vec3(0.1, 0.7, 0.1);
         root.addChild(&arrowsNode);
-
+        
         // ----------------------- CORAIL ----------------------------------
+        
+        CoralSpecies corail1;
+        CoralColony colony;
+        Node coralProto;
+        coralProto.mesh = &sphereMesh;
 
-        Coral corail1;
+        int nbCorail = 10;
+        int addNbCoral = 0;
+
+        std::vector<std::vector<int>> nbCoralGrid(ParamsTerrain.largeur, std::vector<int>(ParamsTerrain.longueur));
         /* corail1.max_depth = 70;
         corail1.ideal_depth = 20; */
 
-        std::deque<Node> CorauxR(nbCorail);
+        auto spawnAdults = [&](int n) {
+            for (int i = 0; i < n; i++) {
+                CoralInstance c;
+                c.state  = CoralState::Adult;
+                c.growth = 1.f;
+                //c.timer  = 5.f + i;
+                c.pos    = corail1.instanciate(ParamsTerrain, 100);
+                colony.add(c);
+            }
+        };
+        /* std::deque<Node> CorauxR(nbCorail);
+        std::vector<CoralInstance> coraux(nbCorail);
         for (int i = 0; i < nbCorail; i++){
             CorauxR[i].mesh = &sphereMesh;
             CorauxR[i].material.color = glm::vec3(0.9f, 0.2f, 0.2f);
             root.addChild(&CorauxR[i]);
-        }
-        std::vector<std::vector<int>> nbCoralGrid(ParamsTerrain.largeur, std::vector<int>(ParamsTerrain.longueur));
-        int addNbCoral = 0;
+            coraux[i].node = &CorauxR[i];
+        }*/
 
         Camera camera;
         double last = glfwGetTime();
@@ -203,16 +221,30 @@ int main() {
                 if (terrainMesh.uploaded() == false){
                     terrainMesh.upload();
                 }
-                for(int i = 0; i < nbCorail; i++){
-                    CorauxR[i].transform.position = corail1.instanciate(ParamsTerrain, 100);
+                nbCoralGrid.assign(ParamsTerrain.largeur, std::vector<int>(ParamsTerrain.longueur, 0));
+
+                colony.corals.clear();
+                spawnAdults(10);
+                colony.rebuildGrid(nbCoralGrid);
+
+
+
+                /* for(int i = 0; i < nbCorail; i++){
+                    coraux[i].node->transform.position = corail1.instanciate(ParamsTerrain, 100);
+                    coraux[i].type = CoralType::ChiliPepper;
+                    coraux[i].state = CoralState::Adult;
+                    //CorauxR[i].transform.position = corail1.instanciate(ParamsTerrain, 100);
                     int posX = static_cast<int>(CorauxR[i].transform.position.x);
                     int posZ = static_cast<int>(CorauxR[i].transform.position.z);
                     nbCoralGrid[posZ][posX] += 1;
-                }
+                } */
                 merMesh = Mesh::mer(ParamsTerrain);
             }
             if (addNbCoral > 0){
-                int nbCoraux = CorauxR.size();
+
+                spawnAdults(addNbCoral);
+                addNbCoral = 0;
+                /* int nbCoraux = CorauxR.size();
                 for(int i = 0; i < addNbCoral ; i++){
                     CorauxR.emplace_back();
                     CorauxR[nbCoraux + i].mesh = &sphereMesh;
@@ -224,18 +256,25 @@ int main() {
                     nbCoralGrid[posZ][posX] += 1;
                 }
                 nbCorail += addNbCoral;
-                addNbCoral = 0;
+                addNbCoral = 0; */
             }
             
             if (waterFLow){
-                int cellSize = 10;
-                Mesh::waterFlow(ParamsTerrain, nbCoralGrid, cellSize);
-                arrowsMesh = Mesh::currentVectors(ParamsTerrain,1.f, cellSize);
+                colony.rebuildGrid(nbCoralGrid);
+                Mesh::waterFlow(ParamsTerrain, nbCoralGrid);
+                arrowsMesh = Mesh::currentVectors(ParamsTerrain,1.f);
                 if (arrowsMesh.uploaded() == false){
                     arrowsMesh.upload();
                 }
                 waterFLow = false;
             }
+
+            /* colony.update(dt * simSpeed, ParamsTerrain);
+            colony.removeDead(); */
+
+
+
+
             int w, h;
             glfwGetFramebufferSize(window, &w, &h);
             if (w == 0 || h == 0) { glfwSwapBuffers(window); continue; } // fenêtre minimisée
@@ -245,6 +284,17 @@ int main() {
             shader.use();
             shader.setVec3("uCamPos", camera.position);
             drawNode(root, glm::mat4(1.0f), viewProj, shader);
+
+            for (const auto& c : colony.corals) {
+                coralProto.transform.position = c.pos;
+                //coralProto.transform.scale = glm::vec3(0.3f + 0.7f * c.growth);
+                coralProto.material.color =
+                    c.state == CoralState::Larva    ? glm::vec3(0.9f, 0.9f, 0.3f) :
+                    c.state == CoralState::Juvenile ? glm::vec3(0.9f, 0.6f, 0.2f) :
+                                                      glm::vec3(0.9f, 0.2f, 0.2f);
+                drawNode(coralProto, glm::mat4(1.f), viewProj, shader);
+            }
+
 
             ImGui::Render();
             ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());

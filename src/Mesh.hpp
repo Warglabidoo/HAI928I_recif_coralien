@@ -47,6 +47,7 @@ struct TerrainParams {
     FastNoiseLite::NoiseType noiseType2 = FastNoiseLite::NoiseType_Cellular;
 
     std::vector<std::vector<Cell>> grid;
+    int cellSize = 10;
 };
 // Maillage indexé. Les données CPU sont publiques pour pouvoir être générées/modifiées
 // librement ; upload() les envoie au GPU (et peut être rappelé après modification).
@@ -107,9 +108,9 @@ public:
     static float getHeight(float x, float z, TerrainParams& params);
     static float getSlope(float x, float z, TerrainParams& params);
 
-    static Mesh currentVectors(TerrainParams& params, float scale, int cellSize = 4);
-    static void fillCell(TerrainParams& params, std::vector<std::vector<int>>& nbCoralGrid, int cellSize);
-    static void waterFlow(TerrainParams& params, std::vector<std::vector<int>>& nbCoralGrid, int cellSize = 4);
+    static Mesh currentVectors(TerrainParams& params, float scale);
+    static void fillCell(TerrainParams& params, std::vector<std::vector<int>>& nbCoralGrid);
+    static void waterFlow(TerrainParams& params, std::vector<std::vector<int>>& nbCoralGrid);
 
 private:
     GLuint vao_ = 0;
