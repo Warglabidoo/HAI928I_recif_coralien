@@ -534,8 +534,8 @@ void Mesh::waterFlow(TerrainParams& params, std::vector<std::vector<int>>& nbCor
     float pipeLength = params.cellSize;
     float pipeArea = params.cellSize;
     float deltaTime = 0.02f;
-    float alpha = 0.001f;
-    const float coralDrag = 0.15f;
+    float alpha = 0.1f;
+    const float coralDrag = 0.05f;
     int gridZ = params.largeur / params.cellSize;
     int gridX = params.longueur / params.cellSize;
 
@@ -551,7 +551,7 @@ void Mesh::waterFlow(TerrainParams& params, std::vector<std::vector<int>>& nbCor
     const float damping = 0.98f;
 
 
-    for (int i = 0; i < 500; i++){
+    for (int i = 0; i < 1000; i++){
         for (int z = 1; z < gridZ - 1; z++){
             for (int x = 1; x < gridX - 1; x++){
                 Cell& c = G[z][x];
@@ -593,7 +593,7 @@ void Mesh::waterFlow(TerrainParams& params, std::vector<std::vector<int>>& nbCor
 
                 if (z == 1)                  c.fT = 0.f;
                 if (z == gridZ - 2) c.fB = 0.f;
-                if (x == 1)                  c.fL = 0.f;
+                //if (x == 1)                  c.fL = 0.f;
 
             }
         }
@@ -611,6 +611,7 @@ void Mesh::waterFlow(TerrainParams& params, std::vector<std::vector<int>>& nbCor
         }
         for (int z = 1; z < gridZ - 1; z++){
             G[z][gridX - 2].d = d0[z][gridX - 2];
+            G[z][1].d         = d0[z][1];
         }
     }
     for (int z = 1; z < gridZ - 1; z++){
@@ -637,13 +638,16 @@ void Mesh::waterFlow(TerrainParams& params, std::vector<std::vector<int>>& nbCor
         }
     }
     float vmin = 1e9f, vmax = 0.f;
+    float sTotal= 0.f;
     for (int z = 1; z < gridZ - 1; z++)
         for (int x = 1; x < gridX - 1; x++){
             const Cell& c = G[z][x];
             float s = std::sqrt(c.u * c.u + c.v * c.v);
+            sTotal += s;
             if (s > 1e-6f){ vmin = std::min(vmin, s); vmax = std::max(vmax, s); }
         }
     std::cout << "vitesse min " << vmin << " max " << vmax << std::endl;
+    std::cout << " vitesse moyenne : " << sTotal / (gridX * gridZ) << std::endl;
 
     
     

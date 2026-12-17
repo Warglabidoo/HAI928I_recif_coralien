@@ -129,7 +129,6 @@ int main() {
         
         // ----------------------- CORAIL ----------------------------------
         
-        CoralSpecies corail1;
         CoralColony colony;
         Node coralProto;
         coralProto.mesh = &sphereMesh;
@@ -147,7 +146,7 @@ int main() {
                 c.state  = CoralState::Adult;
                 c.growth = 1.f;
                 //c.timer  = 5.f + i;
-                c.pos    = corail1.instanciate(ParamsTerrain, 100);
+                c.pos    = coralInstanciate(CoralType::ChiliPepper, ParamsTerrain, 100);
                 colony.add(c);
             }
         };
@@ -165,6 +164,9 @@ int main() {
         std::random_device rd;
         std::mt19937 gen(rd());
         std::uniform_int_distribution<int> distrib(0, 100000);
+        float time = 0.f;
+        bool sim = false;
+        int speedSim = 1;
 
         while (!glfwWindowShouldClose(window)) {
             double now = glfwGetTime();
@@ -184,9 +186,17 @@ int main() {
                 ParamsTerrain.seed2 = distrib(gen);
                 changed = true;
             }
+            if (ImGui::Button("Lancer/pause simu")) {
+                if (sim){
+                    sim = false;
+                }else{
+                    sim = true;
+                }
+            }
             if (ImGui::Button("Calcul courant marin")) {
                 waterFLow = true;
             }
+            ImGui::SliderInt("Vitesse Simu", &speedSim, 1, 100);
             ImGui::InputInt("Ajouter des coraux", &addNbCoral);
             changed |= ImGui::SliderInt("Longueur terrain", &ParamsTerrain.longueur, 100, 1000);
             changed |= ImGui::SliderInt("Largeur terrain", &ParamsTerrain.largeur, 100, 1000);
@@ -269,8 +279,20 @@ int main() {
                 waterFLow = false;
             }
 
-            /* colony.update(dt * simSpeed, ParamsTerrain);
-            colony.removeDead(); */
+            //TODO : la simu n'est pas la meme suivant la speed
+            time += dt;
+            if (time >= 1.f && sim == true){
+                colony.rebuildGrid(nbCoralGrid);
+                Mesh::waterFlow(ParamsTerrain, nbCoralGrid);
+                arrowsMesh = Mesh::currentVectors(ParamsTerrain,1.f);
+                if (arrowsMesh.uploaded() == false){
+                    arrowsMesh.upload();
+                }
+                colony.update(time * speedSim, ParamsTerrain);
+                time = 0.f;
+                std::cout << "update colony" << std::endl;
+            }
+            //colony.removeDead();
 
 
 
@@ -291,6 +313,8 @@ int main() {
                 coralProto.material.color =
                     c.state == CoralState::Larva    ? glm::vec3(0.9f, 0.9f, 0.3f) :
                     c.state == CoralState::Juvenile ? glm::vec3(0.9f, 0.6f, 0.2f) :
+                    c.state == CoralState::Dead ? glm::vec3(0.f, 0.f, 0.f) :
+                    c.state == CoralState::Skeleton ? glm::vec3(1.f, 1.f, 1.f) :
                                                       glm::vec3(0.9f, 0.2f, 0.2f);
                 drawNode(coralProto, glm::mat4(1.f), viewProj, shader);
             }
