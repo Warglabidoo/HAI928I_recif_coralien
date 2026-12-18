@@ -75,7 +75,7 @@ void CoralColony::update(float dt, TerrainParams& params){
     float ageAdulte = 50;
     float ageMort = 200;
     float coralHeight = 3.f;
-
+    
     // age
     for (int i = 0; i< corals.size(); i++){
         CoralInstance& c = corals[i];
@@ -86,6 +86,7 @@ void CoralColony::update(float dt, TerrainParams& params){
         if (c.age > ageAdulte && c.state == CoralState::Juvenile){
             c.state = CoralState::Adult;
         }
+        //TODO voir pour réunir les spheres en mode Skeleton pour meilleur affichage au lieu d'avoir pleins de spheres
         if (c.age > ageMort && c.state == CoralState::Adult){
             c.state = CoralState::Skeleton;
         }
@@ -145,7 +146,7 @@ void CoralColony::update(float dt, TerrainParams& params){
         float height = Mesh::getHeight(c.pos.x, c.pos.z, params);
         //TODO hauteur suivant grille ou autre et non suivant cell
         if (c.pos.y <= height + cel.nbCoral * coralHeight && c.ageLarva > 10.f){
-            if (coralFitness(c.type, c.pos.x, c.pos.z, params) > 0.6f){
+            if (coralFitness(c.type, c.pos.x, c.pos.z, params) > 0.6f){ //ajuster la valeur de fit accepté
                 //TODO pareil ici
                 c.pos.y = height + cel.nbCoral * coralHeight;
                 c.state = CoralState::Juvenile;
