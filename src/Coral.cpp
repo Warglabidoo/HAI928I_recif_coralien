@@ -54,7 +54,7 @@ glm::vec3 coralInstanciate(CoralType t, TerrainParams& params, int nb_try){
 
 void CoralColony::removeDead() {
     corals.erase(std::remove_if(corals.begin(), corals.end(),
-        [](const CoralInstance& c){ return c.state == CoralState::Dead; }), corals.end());
+        [](const CoralInstance& c){ return c.state == CoralState::Dead && c.age > 50; }), corals.end());
 }
 
 
@@ -79,7 +79,7 @@ void CoralColony::update(float dt, TerrainParams& params){
     // age
     for (int i = 0; i< corals.size(); i++){
         CoralInstance& c = corals[i];
-        if (c.state != CoralState::Juvenile && c.state != CoralState::Adult){
+        if (c.state != CoralState::Juvenile && c.state != CoralState::Adult && c.state != CoralState::Dead){
             continue;
         }
         c.age += dt;
@@ -138,6 +138,8 @@ void CoralColony::update(float dt, TerrainParams& params){
         if (gridX < 0 || gridX >= (int)params.grid[gridZ].size())
             continue;
         const Cell& cel = params.grid[gridZ][gridX];
+        //TODO gerer bord car pas de courant sur premieres et derniere cellule
+
         c.pos += dt * (c.vel * c.baseVel + (1.f - c.baseVel) * glm::vec3(cel.u,0.f, cel.v) * forceCourant);
         if (c.pos.y > params.sea_height){
             c.pos.y = params.sea_height;
@@ -146,9 +148,9 @@ void CoralColony::update(float dt, TerrainParams& params){
         float height = Mesh::getHeight(c.pos.x, c.pos.z, params);
         //TODO hauteur suivant grille ou autre et non suivant cell
         if (c.pos.y <= height + cel.nbCoral * coralHeight && c.ageLarva > 10.f){
+            //TODO pareil ici
+            c.pos.y = height + cel.nbCoral * coralHeight;
             if (coralFitness(c.type, c.pos.x, c.pos.z, params) > 0.6f){ //ajuster la valeur de fit accepté
-                //TODO pareil ici
-                c.pos.y = height + cel.nbCoral * coralHeight;
                 c.state = CoralState::Juvenile;
             }else{
                 c.state = CoralState::Dead;

@@ -289,10 +289,10 @@ int main() {
                     arrowsMesh.upload();
                 }
                 colony.update(time * speedSim, ParamsTerrain);
+                colony.removeDead();
                 time = 0.f;
                 std::cout << "update colony" << std::endl;
             }
-            //colony.removeDead();
 
 
 
